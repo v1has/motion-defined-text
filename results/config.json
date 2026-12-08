@@ -1,0 +1,13 @@
+{
+  "steps": 600,
+  "batch": 8,
+  "validate_every": 100,
+  "lr": 0.003,
+  "threads": 4,
+  "seed": 1701,
+  "out": "results",
+  "device": "cpu",
+  "torch": "2.14.0+cpu",
+  "python": "3.12.10",
+  "amp": false
+}

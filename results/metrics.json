@@ -1,0 +1,1012 @@
+{
+  "n": 160,
+  "seed": 1701,
+  "summaries": [
+    {
+      "condition": "standard",
+      "input": "ordered8",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "standard",
+      "input": "ordered8",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.7671867046505213,
+        "low": 0.7559642034210264,
+        "high": 0.7770911003928631
+      },
+      "dice": 0.8665524583309889
+    },
+    {
+      "condition": "standard",
+      "input": "ordered8",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.7517550446093082,
+        "low": 0.7411573328170925,
+        "high": 0.7615429875906556
+      },
+      "dice": 0.8566817972809077
+    },
+    {
+      "condition": "standard",
+      "input": "ordered8",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.7563462633639574,
+        "low": 0.7375245336955413,
+        "high": 0.7740760461520404
+      },
+      "dice": 0.8560103517025709
+    },
+    {
+      "condition": "standard",
+      "input": "ordered8",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "prefix1",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "standard",
+      "input": "prefix1",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.17947795535437763,
+        "low": 0.1707370392070152,
+        "high": 0.1884680019924417
+      },
+      "dice": 0.3003250532783568
+    },
+    {
+      "condition": "standard",
+      "input": "prefix1",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "dice": 0.0
+    },
+    {
+      "condition": "standard",
+      "input": "prefix1",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "dice": 0.0
+    },
+    {
+      "condition": "standard",
+      "input": "prefix1",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "prefix2",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "standard",
+      "input": "prefix2",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.38800091994926333,
+        "low": 0.3728775301459245,
+        "high": 0.4026897327392362
+      },
+      "dice": 0.5518385170027613
+    },
+    {
+      "condition": "standard",
+      "input": "prefix2",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.049032011222152505,
+        "low": 0.042953689419919096,
+        "high": 0.05521147998380911
+      },
+      "dice": 0.09099808421742636
+    },
+    {
+      "condition": "standard",
+      "input": "prefix2",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.635230572707951,
+        "low": 0.6169455175520853,
+        "high": 0.65241062277928
+      },
+      "dice": 0.7709061440080405
+    },
+    {
+      "condition": "standard",
+      "input": "prefix2",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "prefix3",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "standard",
+      "input": "prefix3",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.6204789517447352,
+        "low": 0.6059958529705182,
+        "high": 0.6335330521827564
+      },
+      "dice": 0.7619179578498005
+    },
+    {
+      "condition": "standard",
+      "input": "prefix3",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.2997175864409655,
+        "low": 0.28673996163066473,
+        "high": 0.31170945305260833
+      },
+      "dice": 0.4553313608281314
+    },
+    {
+      "condition": "standard",
+      "input": "prefix3",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.6667539367452264,
+        "low": 0.6475245439633728,
+        "high": 0.6849219398666173
+      },
+      "dice": 0.7937102502211928
+    },
+    {
+      "condition": "standard",
+      "input": "prefix3",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "prefix4",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "standard",
+      "input": "prefix4",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.6716576971113681,
+        "low": 0.65790225868579,
+        "high": 0.6839749283529818
+      },
+      "dice": 0.8002560470253229
+    },
+    {
+      "condition": "standard",
+      "input": "prefix4",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.545343498699367,
+        "low": 0.5330228189751506,
+        "high": 0.5566800380917265
+      },
+      "dice": 0.7025873195379972
+    },
+    {
+      "condition": "standard",
+      "input": "prefix4",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.7067788233980536,
+        "low": 0.6881935303471982,
+        "high": 0.7245032480312511
+      },
+      "dice": 0.8226631429046393
+    },
+    {
+      "condition": "standard",
+      "input": "prefix4",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "prefix5",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "standard",
+      "input": "prefix5",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.7076055536046624,
+        "low": 0.6951281334972009,
+        "high": 0.719163427283056
+      },
+      "dice": 0.8261800289154053
+    },
+    {
+      "condition": "standard",
+      "input": "prefix5",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.6610458437353373,
+        "low": 0.6493538807798177,
+        "high": 0.6723129456862807
+      },
+      "dice": 0.7935973688960075
+    },
+    {
+      "condition": "standard",
+      "input": "prefix5",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.7180653130635619,
+        "low": 0.6988998841680587,
+        "high": 0.7365417346917092
+      },
+      "dice": 0.830129748955369
+    },
+    {
+      "condition": "standard",
+      "input": "prefix5",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "prefix6",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "standard",
+      "input": "prefix6",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.7316580219194293,
+        "low": 0.7193850282113999,
+        "high": 0.7430071353260427
+      },
+      "dice": 0.8427470084279776
+    },
+    {
+      "condition": "standard",
+      "input": "prefix6",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.7093650758266449,
+        "low": 0.6978194135986269,
+        "high": 0.7202232605312019
+      },
+      "dice": 0.8279847785830498
+    },
+    {
+      "condition": "standard",
+      "input": "prefix6",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.7382415590807796,
+        "low": 0.7190581492427737,
+        "high": 0.7561197465332224
+      },
+      "dice": 0.8438750937581062
+    },
+    {
+      "condition": "standard",
+      "input": "prefix6",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "prefix7",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "standard",
+      "input": "prefix7",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.7518513210117816,
+        "low": 0.7401803399622441,
+        "high": 0.7622687584348022
+      },
+      "dice": 0.8564489793032408
+    },
+    {
+      "condition": "standard",
+      "input": "prefix7",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.7349825374782085,
+        "low": 0.723795306738466,
+        "high": 0.7451201821770519
+      },
+      "dice": 0.8454997543245554
+    },
+    {
+      "condition": "standard",
+      "input": "prefix7",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.7440791612491011,
+        "low": 0.7244536138698459,
+        "high": 0.7619354587979615
+      },
+      "dice": 0.8475708056241273
+    },
+    {
+      "condition": "standard",
+      "input": "prefix7",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "frozen",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "standard",
+      "input": "frozen",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.17947795535437763,
+        "low": 0.1707370392070152,
+        "high": 0.1884680019924417
+      },
+      "dice": 0.3003250532783568
+    },
+    {
+      "condition": "standard",
+      "input": "frozen",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.14776504405308516,
+        "low": 0.1400905818474712,
+        "high": 0.15517963327933101
+      },
+      "dice": 0.25438684606924655
+    },
+    {
+      "condition": "standard",
+      "input": "frozen",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "dice": 0.0
+    },
+    {
+      "condition": "standard",
+      "input": "frozen",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "shuffled",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.2627424374688417,
+        "low": 0.24890946153085677,
+        "high": 0.27668887751293364
+      },
+      "dice": 0.4082350918091834
+    },
+    {
+      "condition": "standard",
+      "input": "shuffled",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.19668785259127616,
+        "low": 0.18190225120168177,
+        "high": 0.21156887405726593
+      },
+      "dice": 0.31884709619916973
+    },
+    {
+      "condition": "standard",
+      "input": "shuffled",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.20089215645566583,
+        "low": 0.1852593013434671,
+        "high": 0.21600160137691998
+      },
+      "dice": 0.3239007608499378
+    },
+    {
+      "condition": "standard",
+      "input": "shuffled",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.34804671970196066,
+        "low": 0.32116149976849556,
+        "high": 0.3759740159974899
+      },
+      "dice": 0.4918529252521694
+    },
+    {
+      "condition": "standard",
+      "input": "shuffled",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "standard",
+      "input": "mismatched",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243123239837585,
+        "low": 0.2487002826004755,
+        "high": 0.27608416455332185
+      },
+      "dice": 0.4078453957103193
+    },
+    {
+      "condition": "standard",
+      "input": "mismatched",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.15300431876676157,
+        "low": 0.14214427075698038,
+        "high": 0.16425630042213013
+      },
+      "dice": 0.25881172792287543
+    },
+    {
+      "condition": "standard",
+      "input": "mismatched",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.15211667537514587,
+        "low": 0.1412358863015834,
+        "high": 0.16305402135767508
+      },
+      "dice": 0.257531866239151
+    },
+    {
+      "condition": "standard",
+      "input": "mismatched",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.1411316533165518,
+        "low": 0.13085131248488324,
+        "high": 0.15177023193740752
+      },
+      "dice": 0.2411141921300441
+    },
+    {
+      "condition": "standard",
+      "input": "mismatched",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "font",
+      "input": "ordered8",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.22941287131980062,
+        "low": 0.2192155460244976,
+        "high": 0.2395220176153816
+      },
+      "dice": 0.36847799047827723
+    },
+    {
+      "condition": "font",
+      "input": "ordered8",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.6756965393200517,
+        "low": 0.666065174723044,
+        "high": 0.6854789343848824
+      },
+      "dice": 0.8047378525137902
+    },
+    {
+      "condition": "font",
+      "input": "ordered8",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.6625391490757465,
+        "low": 0.652538135740906,
+        "high": 0.671755162635818
+      },
+      "dice": 0.7952667217701673
+    },
+    {
+      "condition": "font",
+      "input": "ordered8",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.6434223998337985,
+        "low": 0.6275924599310383,
+        "high": 0.6592015937203541
+      },
+      "dice": 0.7782790172845125
+    },
+    {
+      "condition": "font",
+      "input": "ordered8",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.23944714651443064,
+        "low": 0.23001912059960886,
+        "high": 0.2485918227676302
+      },
+      "dice": 0.38261523535475134
+    },
+    {
+      "condition": "stix",
+      "input": "ordered8",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.20703048538416624,
+        "low": 0.19633895006380042,
+        "high": 0.21779751659720206
+      },
+      "dice": 0.33748931493610146
+    },
+    {
+      "condition": "stix",
+      "input": "ordered8",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.6553042847663164,
+        "low": 0.6453209094284102,
+        "high": 0.6645639776764438
+      },
+      "dice": 0.790048859640956
+    },
+    {
+      "condition": "stix",
+      "input": "ordered8",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.636493631452322,
+        "low": 0.6256765345530585,
+        "high": 0.646336924508214
+      },
+      "dice": 0.7759778507053852
+    },
+    {
+      "condition": "stix",
+      "input": "ordered8",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.6134988639503718,
+        "low": 0.5956392823671922,
+        "high": 0.6311469241650774
+      },
+      "dice": 0.7541697664186359
+    },
+    {
+      "condition": "stix",
+      "input": "ordered8",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.22405068972148,
+        "low": 0.21335174478124827,
+        "high": 0.2340100608987268
+      },
+      "dice": 0.36122019765898583
+    },
+    {
+      "condition": "speed",
+      "input": "ordered8",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "speed",
+      "input": "ordered8",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.24033346762880684,
+        "low": 0.22804905119817703,
+        "high": 0.2530652759002987
+      },
+      "dice": 0.3809229969978333
+    },
+    {
+      "condition": "speed",
+      "input": "ordered8",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.28054405921138825,
+        "low": 0.2667268806055654,
+        "high": 0.2946013856795617
+      },
+      "dice": 0.4304516973905265
+    },
+    {
+      "condition": "speed",
+      "input": "ordered8",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.5833026330918074,
+        "low": 0.5638447962701321,
+        "high": 0.6032079012086615
+      },
+      "dice": 0.7291654029861092
+    },
+    {
+      "condition": "speed",
+      "input": "ordered8",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "speed4",
+      "input": "ordered8",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26243890160694716,
+        "low": 0.2487253937474452,
+        "high": 0.27633263835916294
+      },
+      "dice": 0.4078311423771083
+    },
+    {
+      "condition": "speed4",
+      "input": "ordered8",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.17443477627821266,
+        "low": 0.16536842373316177,
+        "high": 0.18366978152655067
+      },
+      "dice": 0.2926107734907418
+    },
+    {
+      "condition": "speed4",
+      "input": "ordered8",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.16781642504502087,
+        "low": 0.15928647352848202,
+        "high": 0.17644477928464766
+      },
+      "dice": 0.28337922287173567
+    },
+    {
+      "condition": "speed4",
+      "input": "ordered8",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.48176735527813436,
+        "low": 0.467767206276767,
+        "high": 0.4957487803697586
+      },
+      "dice": 0.6453502068296075
+    },
+    {
+      "condition": "speed4",
+      "input": "ordered8",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    },
+    {
+      "condition": "reseed",
+      "input": "ordered8",
+      "model": "static",
+      "n": 160,
+      "iou": {
+        "mean": 0.26258289022371173,
+        "low": 0.24889732839656065,
+        "high": 0.27613393377279866
+      },
+      "dice": 0.408107646368444
+    },
+    {
+      "condition": "reseed",
+      "input": "ordered8",
+      "model": "cnn3d",
+      "n": 160,
+      "iou": {
+        "mean": 0.7674275942146778,
+        "low": 0.756535826344043,
+        "high": 0.7773733684048056
+      },
+      "dice": 0.8667640630155802
+    },
+    {
+      "condition": "reseed",
+      "input": "ordered8",
+      "model": "convlstm",
+      "n": 160,
+      "iou": {
+        "mean": 0.7477958407253027,
+        "low": 0.7372000897768884,
+        "high": 0.7573116076271981
+      },
+      "dice": 0.8540925037115812
+    },
+    {
+      "condition": "reseed",
+      "input": "ordered8",
+      "model": "classical",
+      "n": 160,
+      "iou": {
+        "mean": 0.7568836396560072,
+        "low": 0.7385589234810322,
+        "high": 0.7742379235383122
+      },
+      "dice": 0.856672215461731
+    },
+    {
+      "condition": "reseed",
+      "input": "ordered8",
+      "model": "prior",
+      "n": 160,
+      "iou": {
+        "mean": 0.2792658009100705,
+        "low": 0.2666439918789547,
+        "high": 0.2915396969206631
+      },
+      "dice": 0.43042271295562384
+    }
+  ],
+  "checkpoints": {
+    "static": {
+      "parameters": 11908,
+      "threshold": 0.25,
+      "step": 500
+    },
+    "cnn3d": {
+      "parameters": 11144,
+      "threshold": 0.4,
+      "step": 600
+    },
+    "convlstm": {
+      "parameters": 11324,
+      "threshold": 0.5,
+      "step": 600
+    }
+  },
+  "paired_iou_differences": {
+    "static_minus_mismatched_static": {
+      "mean": 7.669208571314812e-06,
+      "low": -0.000779515350004658,
+      "high": 0.0007821270287968216
+    },
+    "convlstm_minus_cnn3d": {
+      "mean": -0.015431660041213036,
+      "low": -0.020195294469594956,
+      "high": -0.010641330759972336
+    },
+    "convlstm_minus_classical": {
+      "mean": -0.004591218754649162,
+      "low": -0.01807445062790066,
+      "high": 0.008990736552514136
+    }
+  },
+  "static_audit": {
+    "density_fg_minus_bg": {
+      "mean": -0.00012956019781995565,
+      "low": -0.004017355386167765,
+      "high": 0.0036117296025622524
+    },
+    "pair_occupancy_boundary_minus_interior": {
+      "mean": -0.0020838112104684114,
+      "low": -0.004469134879764169,
+      "high": 8.77686728927065e-05
+    }
+  }
+}

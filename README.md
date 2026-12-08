@@ -6,6 +6,23 @@ Can a small network reconstruct a word when the letters exist only in the motion
 
 [Watch the 12-second reveal](results/motion-text.mp4) · [Compare the measured results](results/REPORT.md) · [Inspect individual frames](results/stimulus-check.png)
 
+## What happened
+
+The **11,324-parameter ConvLSTM recovered unseen text directly from eight raw frames**. A slightly smaller 3D CNN scored higher. The table shows mean foreground mask IoU on 160 paired clips per condition.
+
+| Decoder | New strings | New dot placements | STIX font | Faster motion, 4 px/frame |
+|---|---:|---:|---:|---:|
+| Static CNN | 0.262 | 0.263 | 0.207 | 0.262 |
+| 3D CNN | **0.767** | **0.767** | **0.655** | 0.174 |
+| CNN + ConvLSTM | 0.752 | 0.748 | 0.636 | 0.168 |
+| Shift + subtract | 0.756 | 0.757 | 0.613 | **0.482** |
+
+**How soon does a mask emerge?** With two frames, the classical decoder already reached 0.635 IoU. The 3D CNN first crossed 0.60 at three frames (0.620), and the ConvLSTM at five (0.661). These are prefix measurements with the eight-frame checkpoints. Shuffling all eight frames dropped the 3D CNN to 0.197 and the ConvLSTM to 0.201.
+
+**Could one still reveal the text?** The single-frame CNN scored 0.262 both with the matching frame and with a frame taken from another clip. The paired difference had a 95% bootstrap interval of −0.0008 to +0.0008. A fixed mask built from average training-set placement scored 0.279. These controls account for the static model's apparent success.
+
+**Where did learning help?** Both learned temporal models scored higher than shift-and-subtract on each held-out font. At three and four horizontal pixels per frame, both fell behind the classical decoder, whose displacement search covers those speeds. Accuracy on fresh dot placements stayed close to the original scores. The models learned a motion cue that transfers across text appearance more readily than across displacement.
+
 ## Reproduce the run
 
 Use Python 3.12, the packages below, and an FFmpeg executable with libx264 on PATH for MP4 export. The included checkpoints also work on CPU. From the repository directory, run the following commands in an activated virtual environment.

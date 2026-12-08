@@ -1,6 +1,6 @@
 # Motion-defined text · LinkedIn animation
 
-The full film is a silent 48-second H.264 MP4 at 1080 × 1350 and 30 fps (no audio track). Use `--preview` for a fast half-resolution local preview.
+The full film is a silent 68-second H.264 MP4 at 1080 × 1350 and 30 fps (no audio track). Use `--preview` for a fast half-resolution local preview.
 
 ## Render
 

@@ -43,6 +43,8 @@ Each cell averages foreground overlap across 160 clips. The variants are paired 
 Prefixes use the checkpoints and thresholds selected with eight validation frames.
 The classical decoder returns an empty mask when it observes no displacement.
 
+![Mask IoU generalization and frame-count curves](generalization_and_prefixes.png)
+
 ## Paired checks
 
 Means and 95% percentile bootstrap intervals resample whole clips (2,000 draws).
@@ -207,5 +209,9 @@ All methods use greedy/context-free decoding with zero dictionaries, language mo
 | Template DP (training fonts) | Classical CV | 0 | 493.2 | `fresh_test` | 0.0% / 0.0% | **69.4% / 85.3%** | **73.8% / 87.2%** | **90.0% / 95.8%** | **98.1% / 99.4%** |
 
 Values are `exact-string accuracy / character accuracy (1 - CER)`. Across every single recogniser family, **Classical shift-and-subtract** produces more readable text than either learned temporal network, while **Classical Template DP** establishes the known-font readable ceiling (**98.1%** GT, **90.0%** Classical on `fresh_test`) and **PARSeq NAR** remains the strongest zero-shot recogniser across unseen serif fonts (**91.2%** `font` / **90.0%** `stix` GT).
+
+![Recognition benchmark across six recognisers](recognition_benchmark.png)
+
+![Qualitative mask reconstructions and failure modes](qualitative_gallery.png)
 
 

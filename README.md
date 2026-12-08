@@ -4,7 +4,7 @@ Can a small network reconstruct a word when the letters exist only in the motion
 
 ![Eight frames of the first held-out clip, shown in a loop](results/motion.gif)
 
-[Watch the 42-second showcase](animation/motion-defined-text.mp4) · [12-second reveal](results/motion-text.mp4) · [Compare the measured results](results/REPORT.md) · [Inspect individual frames](results/stimulus-check.png)
+[Watch the 48-second showcase (silent)](animation/motion-defined-text.mp4) · [12-second reveal](results/motion-text.mp4) · [Compare the measured results](results/REPORT.md) · [Inspect individual frames](results/stimulus-check.png)
 
 ## What happened
 
@@ -23,6 +23,8 @@ The **11,324-parameter ConvLSTM recovered unseen text directly from eight raw fr
 
 **Where did learning help?** Both learned temporal models scored higher than shift-and-subtract on each held-out font. At three and four horizontal pixels per frame, both fell behind the classical decoder, whose displacement search covers those speeds. Accuracy on fresh dot placements stayed close to the original scores. The models learned a motion cue that transfers across text appearance more readily than across displacement.
 
+![Mask IoU generalization and frame-count curves](results/generalization_and_prefixes.png)
+
 ## Can OCR read the reconstructed masks?
 
 Achieving ~0.76 mask IoU does **not** guarantee high exact-string OCR, and recognition accuracy depends strongly on the recogniser family. Evaluating six recognisers without dictionaries, language models, or test metadata across `n = 160` held-out clips (`seed = 1701`) and an untouched disjoint test set (`seed = 4242`, `n = 160`) separates general-purpose OCR/STR from font-aware classical template matching and domain-adapted CTC recognition:
@@ -40,7 +42,11 @@ Values are `exact-string accuracy / character accuracy (1 - CER)` on `orig_test`
 2. **IoU vs readability reversal:** Despite slightly lower mask IoU (`0.756` vs `0.767`), **Shift + subtract** consistently achieves the highest OCR accuracy across all six recognisers (**90.0%** exact / **95.8%** char acc on `fresh_test` via Template DP) because CNN upsampling fuses narrow strokes while Shift + subtract keeps boundaries sharper.
 3. **Generalisation tradeoff:** Domain-adapted `CTCRecognizer` (`394,725` params, trained solely on procedurally degraded train masks) beats PARSeq on in-domain ground truth (`94.4%` vs `88.1%` on `fresh_test`), while general-purpose **PARSeq NAR** retains strong zero-shot accuracy on unseen serif fonts (`91.2%` / `90.0%` GT).
 
-[Glyph audit](audit_glyphs.py) · [OCR eval](evaluate_ocr.py) · [PARSeq & SVTRv2 eval](evaluate_str.py) · [Template DP](template_ocr.py) · [Domain CTC](recognizer.py) · [Full report](results/REPORT.md#ocr-evaluation)
+![Recognition benchmark across six recognisers](results/recognition_benchmark.png)
+
+![Qualitative mask reconstructions and failure modes](results/qualitative_gallery.png)
+
+[Glyph audit](audit_glyphs.py) · [OCR eval](evaluate_ocr.py) · [PARSeq & SVTRv2 eval](evaluate_str.py) · [Template DP](template_ocr.py) · [Domain CTC](recognizer.py) · [Plot figures](plot_figures.py) · [Full report](results/REPORT.md#ocr-evaluation)
 
 ## Reproduce the run
 
@@ -56,11 +62,25 @@ python evaluate_ocr.py --out runs/reproduction --samples 160
 python evaluate_str.py --out runs/reproduction --samples 160
 python template_ocr.py --out runs/reproduction --samples 160
 python recognizer.py --out runs/reproduction --samples 160
+python plot_figures.py
 python demo.py --out runs/reproduction
 python animation/render.py
 ```
 
-To evaluate the supplied weights directly, use `python evaluate.py` and `python evaluate_ocr.py` (requires Tesseract 5.x + EasyOCR). To rerender the demo or showcase animation, use `python demo.py` or `python animation/render.py` (optionally supply `--ffmpeg /path/to/ffmpeg`). Training selects CUDA with mixed precision when available and float32 on CPU. Different hardware or library builds can change the fitted weights.
+To evaluate the supplied weights directly, use `python evaluate.py` and `python evaluate_ocr.py` (requires Tesseract 5.x + EasyOCR). To rerender figures, the demo, or the showcase animation from saved results, run `python plot_figures.py`, `python demo.py`, or `python animation/render.py` (optionally supply `--ffmpeg /path/to/ffmpeg`). Training selects CUDA with mixed precision when available and float32 on CPU. Different hardware or library builds can change the fitted weights.
+
+## Repository layout
+
+| Component | Purpose |
+|---|---|
+| `stimulus.py`, `test_experiment.py` | Deterministic random-dot text generator (`SHA-256` split partition) and 5 integrity checks |
+| `models.py`, `classical.py`, `train.py` | Static CNN (`11,908`), 3D CNN (`11,144`), ConvLSTM (`11,324`), and classical shift-and-subtract baseline |
+| `evaluate.py`, `audit_glyphs.py` | Paired mask reconstruction evaluation and 40,320-pair glyph distinguishability audit |
+| `evaluate_ocr.py`, `evaluate_str.py` | General-purpose OCR (`Tesseract`, `EasyOCR`) and scene text recognition (`PARSeq`, `SVTRv2`) |
+| `template_ocr.py`, `recognizer.py` | Training-font 1D Template DP recogniser (`0` learned params) and domain-adapted `CTCRecognizer` (`394,725` params) |
+| `plot_figures.py`, `demo.py` | Reproducible figure generation and 12-second reveal / poster asset scripts |
+| `animation/` | [Showcase renderer](animation/render.py), [8-scene storyboard](animation/scenes.py), bundled OFL fonts, and silent MP4 export |
+| `results/` | Saved `.pt` weights, `.json` / `.csv` metrics, diagnostic figures, and [REPORT.md](results/REPORT.md) |
 
 ## Stimulus and controls
 

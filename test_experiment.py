@@ -35,6 +35,15 @@ class ExperimentChecks(unittest.TestCase):
                 if condition == "reseed":
                     self.assertEqual(meta, variant)
 
+    def test_preroll_preserves_measured_clip(self):
+        for index in range(8):
+            base, matte, meta = sample(index, "test")
+            extended, ext_matte, ext_meta = sample(index, "test", preroll=14)
+            self.assertEqual(extended.shape, (22, 32, 80))
+            np.testing.assert_array_equal(extended[-8:], base)
+            np.testing.assert_array_equal(ext_matte, matte)
+            self.assertEqual(ext_meta, meta)
+
     def test_density_and_static_edge_statistics(self):
         by_size = {1: [], 2: []}
         for index in range(160):

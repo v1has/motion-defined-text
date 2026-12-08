@@ -33,9 +33,9 @@ def label_for(rng, split):
             return label
 
 
-def sample(index, split="train", seed=1701, condition="standard", frames=8):
-    """Variants share layout, label and nuisance draws. A texture reseed moves dots only."""
-    if condition not in {"standard", "font", "stix", "speed", "speed4", "reseed"} or frames < 1:
+def sample(index, split="train", seed=1701, condition="standard", frames=8, *, preroll=0):
+    """Generate a clip, optionally extending motion before its first frame."""
+    if condition not in {"standard", "font", "stix", "speed", "speed4", "reseed"} or frames < 1 or preroll < 0:
         raise ValueError("Invalid condition or frame count")
     streams = np.random.SeedSequence([seed, SPLITS[split], index]).spawn(3)
     layout, style = (np.random.default_rng(s) for s in streams[:2])
@@ -75,9 +75,18 @@ def sample(index, split="train", seed=1701, condition="standard", frames=8):
         sides = texture.random((2, 2, h + 2*pad, extra), dtype=np.float32) < p
         banks = np.concatenate((sides[0], banks, sides[1]), axis=2)
         xpad += extra
+    if preroll:
+        # Extend the texture around the measured clip without changing any of its pixels.
+        extra_y, extra_x = abs(dy)*preroll, dx*preroll
+        _, old_h, old_w = banks.shape
+        extended = texture.random((2, old_h+2*extra_y, old_w+2*extra_x), dtype=np.float32) < p
+        extended[:, extra_y:extra_y+old_h, extra_x:extra_x+old_w] = banks
+        banks = extended
+        pad += extra_y
+        xpad += extra_x
     matte = np.pad(mask, ((1, 0), (1, 0)))
-    video = np.empty((frames, HEIGHT, WIDTH), np.uint8)
-    for t in range(frames):
+    video = np.empty((frames+preroll, HEIGHT, WIDTH), np.uint8)
+    for i, t in enumerate(range(-preroll, frames)):
         sy, sx = t*dy, t*dx
         fg = banks[0, pad-sy:pad-sy+h, xpad-sx:xpad-sx+w]
         bg = banks[1, pad+sy:pad+sy+h, xpad+sx:xpad+sx+w]
@@ -85,7 +94,7 @@ def sample(index, split="train", seed=1701, condition="standard", frames=8):
         painted = centers[1:, 1:]
         if dot == 2:
             painted = painted | centers[:-1, 1:] | centers[1:, :-1] | centers[:-1, :-1]
-        video[t] = painted
+        video[i] = painted
     metadata = dict(index=index, split=split, label=label, face=face, size=size,
                     dx=dx, dy=dy, dot=dot, density=density)
     return video, mask.astype(np.uint8), metadata

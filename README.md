@@ -4,7 +4,7 @@ Can a small network reconstruct a word when the letters exist only in the motion
 
 ![Eight frames of the first held-out clip, shown in a loop](results/motion.gif)
 
-[Watch the 12-second reveal](results/motion-text.mp4) · [Compare the measured results](results/REPORT.md) · [Inspect individual frames](results/stimulus-check.png)
+[Watch the 36-second showcase](animation/motion-defined-text.mp4) · [12-second reveal](results/motion-text.mp4) · [Compare the measured results](results/REPORT.md) · [Inspect individual frames](results/stimulus-check.png)
 
 ## What happened
 
@@ -23,6 +23,23 @@ The **11,324-parameter ConvLSTM recovered unseen text directly from eight raw fr
 
 **Where did learning help?** Both learned temporal models scored higher than shift-and-subtract on each held-out font. At three and four horizontal pixels per frame, both fell behind the classical decoder, whose displacement search covers those speeds. Accuracy on fresh dot placements stayed close to the original scores. The models learned a motion cue that transfers across text appearance more readily than across displacement.
 
+## Can OCR read the reconstructed masks?
+
+Achieving ~0.76 mask IoU did **not** translate to near-100% OCR recognition. Evaluating pretrained OCR without dictionaries or language-model correction (validation-selected `easyocr_recognize` with polarity inversion, foreground crop, 2 px pad, and 3x bilinear upscaling; cross-checked with `tesseract --psm 7`) on the 160 held-out clips revealed a gap between pixel overlap and exact-string readability—and reversed the ranking between the 3D CNN and the classical decoder:
+
+| Source | Mean IoU | Exact-string acc (EasyOCR) | Char acc `1 - CER` | Tesseract exact acc |
+|---|---:|---:|---:|---:|
+| Raw single frame | 0.000 | 0.0% (0/160) | 0.0% | 0.0% (0/160) |
+| Static CNN | 0.262 | 0.0% (0/160) | 3.1% | 0.0% (0/160) |
+| 3D CNN | **0.767** | 30.6% (49/160) | 64.6% | 35.0% (56/160) |
+| CNN + ConvLSTM | 0.752 | 27.5% (44/160) | 61.3% | 29.4% (47/160) |
+| Shift + subtract | 0.756 | **41.2% (66/160)** | **74.9%** | **37.5% (60/160)** |
+| Ground-truth masks (OCR ceiling) | 1.000 | 76.2% (122/160) | 91.9% | 74.4% (119/160) |
+
+Even on clean 80 × 32 ground-truth masks without dictionary priors, pretrained OCR misses ~24% of strings due to glyph ambiguities (`5`/`S`, `0`/`O`, `8`/`B`, `1`/`I`). On reconstructed masks, small stroke breaks and jagged contours drop exact-string accuracy further, while Shift + subtract outperforms both CNNs by preserving cleaner character edges. Shuffling frames collapses EasyOCR exact-string accuracy to 0/160 for both 3D CNN and ConvLSTM (and 6/160 for Shift + subtract).
+
+[OCR evaluation script](evaluate_ocr.py) · [Per-sample OCR predictions](results/ocr_predictions.csv) · [OCR summary metrics](results/ocr_metrics.json) · [Full OCR tables](results/REPORT.md#ocr-evaluation)
+
 ## Reproduce the run
 
 Use Python 3.12, the packages below, and an FFmpeg executable with libx264 on PATH for MP4 export. The included checkpoints also work on CPU. From the repository directory, run the following commands in an activated virtual environment.
@@ -32,10 +49,12 @@ python -m pip install -r requirements.txt
 python -m unittest -v
 python train.py --out runs/reproduction
 python evaluate.py --out runs/reproduction --samples 160
+python evaluate_ocr.py --out runs/reproduction --samples 160
 python demo.py --out runs/reproduction
+python animation/render.py
 ```
 
-To evaluate the supplied weights directly, use `python evaluate.py`. To rerender the demo, use `python demo.py` (optionally supply `--ffmpeg /path/to/ffmpeg`). Training selects CUDA with mixed precision when available and float32 on CPU. Different hardware or library builds can change the fitted weights.
+To evaluate the supplied weights directly, use `python evaluate.py` and `python evaluate_ocr.py` (requires Tesseract 5.x + EasyOCR). To rerender the demo or showcase animation, use `python demo.py` or `python animation/render.py` (optionally supply `--ffmpeg /path/to/ffmpeg`). Training selects CUDA with mixed precision when available and float32 on CPU. Different hardware or library builds can change the fitted weights.
 
 ## Stimulus and controls
 
@@ -66,6 +85,6 @@ The main test uses 160 held-out clips. Paired rerenders isolate dot seed, font a
 
 ## Scope
 
-This run tests one training seed, stationary glyph masks, two training fonts, binary dots and a small family of integer translations. Its frame-count curves use the same eight-frame training regime at every prefix length. OCR accuracy, compression robustness, arbitrary velocities and transfer to natural video remain open. The first held-out example supplies the demonstration independently of its score.
+This run tests one training seed, stationary glyph masks, two training fonts, binary dots and a small family of integer translations. Its frame-count curves use the same eight-frame training regime at every prefix length. Compression robustness, arbitrary velocities and transfer to natural video remain open. The first held-out example supplies the 12-second reveal independently of its score, while the 36-second LinkedIn animation uses held-out clip 48 (`HJY`).
 
 SpookyBench studies video-language understanding. Tangemann and colleagues study zero-shot transfer to dots. Ghost Font and its existing decoder explicitly discuss recovery by motion analysis. This experiment asks how much a small network can learn **with direct mask supervision on dots**. [Sources, methods, limitations and proposed directions](REFERENCES.md)

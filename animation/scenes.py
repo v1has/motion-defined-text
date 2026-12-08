@@ -25,9 +25,10 @@ FREEZE = 6.5                 # uninterrupted motion before the freeze
 NETWORK = 9.5
 COMPARISON = 15.5
 ABLATION = 22.0
-OCR = 27.5
-CREDITS = 32.5
-DURATION = 36
+SPEED = 28.0
+OCR = 33.5
+CREDITS = 38.5
+DURATION = 42
 OPENING_FRAMES = round(FREEZE * STIMULUS_FPS)
 FONT_DIR = Path(__file__).with_name("fonts")
 NAMES = {"static": "Static CNN", "convlstm": "CNN + ConvLSTM", "cnn3d": "3D CNN",
@@ -116,8 +117,9 @@ class Canvas:
 
 
 class Film:
-    def __init__(self, opening, target, order, masks, scores, count, parameters, ocr_data):
+    def __init__(self, opening, speed4_opening, target, order, masks, scores, count, parameters, ocr_data):
         self.tiles = {("opening", i): v for i, v in enumerate(opening)}
+        self.tiles.update({("speed4_stim", i): v for i, v in enumerate(speed4_opening)})
         self.tiles.update({("frame", i): v for i, v in enumerate(opening[-8:])})
         self.tiles["target"] = target
         for variant, outputs in masks.items():
@@ -126,7 +128,7 @@ class Film:
         self.scores, self.count, self.parameters, self.ocr_data = scores, count, parameters, ocr_data
         self._ends = {}
 
-    @lru_cache(maxsize=256)
+    @lru_cache(maxsize=512)
     def tile(self, key, color):
         binary = Image.fromarray(self.tiles[key].astype("uint8")*255)
         return ImageOps.colorize(binary, PAPER, color)
@@ -140,7 +142,9 @@ class Film:
             elif name == "comparison":
                 self.comparison(c, ABLATION-COMPARISON)
             elif name == "ablation":
-                self.ablation(c, OCR-ABLATION)
+                self.ablation(c, SPEED-ABLATION)
+            elif name == "speed":
+                self.speed_scene(c, OCR-SPEED)
             self._ends[name] = c.image
         return self._ends[name]
 
@@ -161,14 +165,18 @@ class Film:
             if local < .85:
                 self.crossfade(c, "network", ease(local, 0, .85))
                 self.comparison_mask(c, local, transparent=True)   # keep the reconstruction intact while it travels
-        elif t < OCR:
+        elif t < SPEED:
             local = t-ABLATION
             self.ablation(c, local)
             self.crossfade(c, "comparison", ease(local, 0, .6))
+        elif t < OCR:
+            local = t-SPEED
+            self.speed_scene(c, local)
+            self.crossfade(c, "ablation", ease(local, 0, .6))
         else:
             local = t-OCR
             self.ocr_scene(c, local)
-            self.crossfade(c, "ablation", ease(local, 0, .65))
+            self.crossfade(c, "speed", ease(local, 0, .65))
         return c.image
 
     # ---------------------------------------------------------------- opening + freeze (0.0 - 9.5s)
@@ -233,7 +241,7 @@ class Film:
         for i, key in enumerate(ROWS):
             a = ease(t, .3 + i*.2, .75 + i*.2)
             y = 335 + i*150
-            score = self.scores[key, "ordered8"]
+            score = self.scores["standard", key, "ordered8"]
             c.line((X, y, RIGHT, y), fade(LINE, a))
             c.text((X, y+28), NAMES[key], 32, alpha=a)
             c.text((X, y+78), f"{score:.3f}", 36, INK if key == "static" else AMBER, "monob", alpha=a)
@@ -259,42 +267,90 @@ class Film:
         c.tile(("ordered8", "convlstm"), mix(300, 690, move), mix(900, 335+150+15, move),
                mix(480, 300, move), transparent=transparent)
 
-    # ---------------------------------------------------------------- ablation (22.0 - 27.5s, 5.5s)
+    # ---------------------------------------------------------------- ablation (22.0 - 28.0s, 6.0s)
     def ablation(self, c, t):
         c.heading("Temporal order matters.", "Same eight frames, shuffled · mean mask IoU", ease(t, .05, .5))
         end_order = {index: pos for pos, index in enumerate(self.order)}
-        shuffle = ease(t, .75, 1.85)
-        arc_heights = (-66, 44, -22, 92, -62, 22, -74, 72)
+        shuffle = ease(t, .7, 1.75)
+        arc_heights = (-64, 52, -14, 96, -54, 14, -70, 82)
         for i in range(8):
-            p = ease(t, .75 + .03*i, 1.7 + .03*i)
+            p = ease(t, .7 + .03*i, 1.6 + .03*i)
             x = X + 115*mix(i, end_order[i], p)
-            y = 360 + arc_heights[i]*4*p*(1-p)
+            y = 336 + arc_heights[i]*4*p*(1-p)
             c.tile(("frame", i), x, y, 95)
-            c.text((x+47, y+50), f"{i+1:02}", 20, GREY, "mono", "mt")
-        c.text((400, 520), "Ordered input", 24, GREY)
-        c.text((718, 520), "Shuffled input", 24, GREY, alpha=shuffle)
-        for i, key in enumerate(("cnn3d", "convlstm")):
-            reveal = ease(t, 2.0 + i*.25, 2.5 + i*.25)
-            y = 572 + i*200
+            c.text((x+47, y+46), f"{i+1:02}", 20, GREY, "mono", "mt")
+        c.text((415, 488), "Ordered input", 23, GREY)
+        c.text((725, 488), "Shuffled input", 23, GREY, alpha=shuffle)
+        for i, key in enumerate(("cnn3d", "convlstm", "classical")):
+            reveal = ease(t, 1.85 + i*.22, 2.35 + i*.22)
+            y = 528 + i*176
             c.line((X, y, RIGHT, y))
-            c.text((X, y+28), NAMES[key], 30)
-            c.text((X, y+84), f"{self.scores[key, 'ordered8']:.3f}", 30, INK, "monob")
-            c.text((202, y+82), "→", 30, GREY, alpha=reveal)
-            c.text((246, y+84), f"{self.scores[key, 'shuffled']:.3f}", 30, AMBER, "monob", alpha=reveal)
-            c.tile(("ordered8", key), 400, y+28, 270)
-            c.tile(("shuffled", key), 718, y+28, 270, alpha=reveal)
-        c.line((X, 972, RIGHT, 972))
-        a = ease(t, 2.9, 3.45)
-        c.text((X, 1004), "Shuffled, both networks fall below the", 26, GREY, alpha=a)
-        c.text((X, 1046), f"single-frame CNN ({self.scores['static', 'ordered8']:.3f}).", 26, GREY, alpha=a)
-        c.text((X, 1106), "They had learned to use motion, not texture.", 26, INK, alpha=ease(t, 3.55, 4.1))
+            if key == "classical":
+                c.text((X, y+18), "Classical", 29)
+                c.text((X, y+52), "shift-and-subtract", 20, GREY)
+                score_y = y + 92
+            else:
+                c.text((X, y+26), NAMES[key], 29)
+                score_y = y + 84
+            ord_s = self.scores["standard", key, "ordered8"]
+            shuf_s = self.scores["standard", key, "shuffled"]
+            c.text((X, score_y), f"{ord_s:.3f}", 28, INK, "monob")
+            c.text((196, score_y-2), "→", 28, GREY, alpha=reveal)
+            c.text((236, score_y), f"{shuf_s:.3f}", 28, AMBER, "monob", alpha=reveal)
+            c.tile(("ordered8", key), 415, y+24, 255)
+            c.tile(("shuffled", key), 725, y+24, 255, alpha=reveal)
+        c.line((X, 1058, RIGHT, 1058))
+        a = ease(t, 3.0, 3.55)
+        static_s = self.scores["standard", "static", "ordered8"]
+        cl_shuf = self.scores["standard", "classical", "shuffled"]
+        c.text((X, 1090), f"Shuffled, both CNNs fall below the static baseline ({static_s:.3f}).",
+               25, GREY, alpha=a)
+        c.text((X, 1132), f"Classical shift-and-subtract retains partial motion cues ({cl_shuf:.3f}).",
+               25, INK, alpha=ease(t, 3.6, 4.15))
 
-    # ---------------------------------------------------------------- OCR finale + credits (27.5 - 36.0s, 8.5s)
+    # ---------------------------------------------------------------- speed4 (28.0 - 33.5s, 5.5s)
+    def speed_scene(self, c, t):
+        c.heading("Unseen motion speed.", "4 px/frame horizontally · trained only on 1–2 px/frame",
+                  ease(t, .05, .5))
+        a = ease(t, .35, .8)
+        index = floor(t*STIMULUS_FPS) % OPENING_FRAMES
+        c.tile(("speed4_stim", index), X, 310, 240, alpha=a)
+        c.pen.rectangle((X-1, 309, X+240, 310+96), outline=fade(LINE, a), width=2)
+        c.text((360, 314), "4 px/frame stimulus", 26, INK, "medium", alpha=a)
+        c.text((360, 350), f"Same held-out clip ({self.ocr_data['label']}), twice the fastest",
+               22, GREY, alpha=a)
+        c.text((360, 380), "horizontal speed seen during training.", 22, GREY, alpha=a)
+
+        for i, key in enumerate(("cnn3d", "convlstm", "classical")):
+            row_a = ease(t, .7 + i*.28, 1.2 + i*.28)
+            y = 448 + i*166
+            c.line((X, y, RIGHT, y), fade(LINE, row_a))
+            c.text((X, y+24), NAMES[key], 30, INK, alpha=row_a)
+            spd = self.scores["speed4", key, "ordered8"]
+            std = self.scores["standard", key, "ordered8"]
+            colour = AMBER if key == "classical" else GREY
+            c.text((X, y+76), f"{spd:.3f}", 36, colour, "monob", alpha=row_a)
+            c.text((228, y+86), f"from {std:.3f}", 20, GREY if key == "classical" else SOFT, "mono", alpha=row_a)
+            c.tile(("speed4", key), 690, y+18, 300, alpha=row_a)
+
+        ga = ease(t, 1.55, 2.0)
+        gy = 946
+        c.line((X, gy, RIGHT, gy), fade(LINE, ga))
+        c.text((X, gy+26), "Ground truth", 30, INK, alpha=ga)
+        c.text((X, gy+72), f"Mean mask IoU · {self.count} held-out clips", 22, GREY, alpha=ga)
+        c.tile("target", 690, gy+14, 300, color=GREY, alpha=ga)
+
+        c.line((X, 1104, RIGHT, 1104), fade(LINE, ga))
+        c.text((X, 1136), "Both learned networks fail outside their training speeds.",
+               26, GREY, alpha=ease(t, 2.4, 2.95))
+        c.text((X, 1178), "Explicit displacement search still recovers the letters.",
+               26, INK, alpha=ease(t, 3.0, 3.55))
+
+    # ---------------------------------------------------------------- OCR finale + credits (33.5 - 42.0s, 8.5s)
     def ocr_scene(self, c, t):
         o = self.ocr_data
         c.heading("But can OCR read the masks?",
                   f"Pretrained {o['engine']} · no dictionary or language model", ease(t, .15, .65))
-        # Genuine pipeline: moving dots -> 3D CNN mask -> OCR -> recognized string
         y = 338
         a = ease(t, .4, .85)
         index = floor(t*STIMULUS_FPS) % OPENING_FRAMES
@@ -313,7 +369,6 @@ class Film:
         verdict = "exact match" if pred == o["label"] else "mismatch"
         c.text((676, y+92), f"Truth {o['label']} · {verdict}", 21, GREY, alpha=ease(t, 2.35, 2.75))
 
-        # Aggregate exact-string accuracy, with mask IoU and character accuracy alongside
         a = ease(t, 2.65, 3.05)
         c.line((X, 488, RIGHT, 488), fade(LINE, a))
         c.text((X, 506), f"Exact-string accuracy · {o['n']} held-out clips", 23, GREY, alpha=a)
@@ -324,7 +379,7 @@ class Film:
                 c.line((X, ry-18, RIGHT, ry-18), fade(LINE, a))
             name = "Classical" if key == "classical" else NAMES[key]
             c.text((X, ry), name, 29, INK, alpha=a)
-            iou = "OCR ceiling" if key == "ground_truth" else f"IoU {self.scores[key, 'ordered8']:.3f}"
+            iou = "OCR ceiling" if key == "ground_truth" else f"IoU {self.scores['standard', key, 'ordered8']:.3f}"
             c.text((X, ry+38), f"{iou} · chars {o['chars'][key]:.1%}", 20, GREY, "mono", alpha=a)
             exact = o["exact"][key]
             grow = ease(t, 3.05 + i*.15, 3.85 + i*.15)

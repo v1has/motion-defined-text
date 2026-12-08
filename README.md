@@ -4,7 +4,7 @@ Can a small network reconstruct a word when the letters exist only in the motion
 
 ![Eight frames of the first held-out clip, shown in a loop](results/motion.gif)
 
-[Watch the 36-second showcase](animation/motion-defined-text.mp4) · [12-second reveal](results/motion-text.mp4) · [Compare the measured results](results/REPORT.md) · [Inspect individual frames](results/stimulus-check.png)
+[Watch the 42-second showcase](animation/motion-defined-text.mp4) · [12-second reveal](results/motion-text.mp4) · [Compare the measured results](results/REPORT.md) · [Inspect individual frames](results/stimulus-check.png)
 
 ## What happened
 
@@ -85,6 +85,6 @@ The main test uses 160 held-out clips. Paired rerenders isolate dot seed, font a
 
 ## Scope
 
-This run tests one training seed, stationary glyph masks, two training fonts, binary dots and a small family of integer translations. Its frame-count curves use the same eight-frame training regime at every prefix length. Compression robustness, arbitrary velocities and transfer to natural video remain open. The first held-out example supplies the 12-second reveal independently of its score, while the 36-second LinkedIn animation uses held-out clip 48 (`HJY`).
+This run tests one training seed, stationary glyph masks, two training fonts, binary dots and a small family of integer translations. Its frame-count curves use the same eight-frame training regime at every prefix length. Compression robustness, arbitrary velocities and transfer to natural video remain open. The first held-out example supplies the 12-second reveal independently of its score, while the 42-second LinkedIn animation uses held-out clip 48 (`HJY`).
 
 SpookyBench studies video-language understanding. Tangemann and colleagues study zero-shot transfer to dots. Ghost Font and its existing decoder explicitly discuss recovery by motion analysis. This experiment asks how much a small network can learn **with direct mask supervision on dots**. [Sources, methods, limitations and proposed directions](REFERENCES.md)

@@ -36,34 +36,56 @@ def load_experiment():
     torch.set_num_threads(2)
 
     opening, target, metadata = sample(CLIP_INDEX, "test", report["seed"], preroll=OPENING_FRAMES - 8)
+    speed4_opening, speed4_target, _ = sample(
+        CLIP_INDEX, "test", report["seed"], condition="speed4", preroll=OPENING_FRAMES - 8
+    )
+    if not np.array_equal(speed4_target, target):
+        raise ValueError("Target mask differs between standard and speed4 conditions")
+
     video = opening[-8:]
+    speed4_video = speed4_opening[-8:]
     batch_start = CLIP_INDEX // 8 * 8
     rng = np.random.default_rng([report["seed"], batch_start, 42])
     order = [rng.permutation(8) for _ in range(CLIP_INDEX - batch_start + 1)][-1]
 
     models = load_models(results)
+    variants = (
+        ("standard", "ordered8", "ordered8", video),
+        ("standard", "shuffled", "shuffled", video[order]),
+        ("speed4", "ordered8", "speed4", speed4_video),
+    )
     masks = {}
-    for variant, clip in (("ordered8", video), ("shuffled", video[order])):
+    check_specs = {}
+    for condition, csv_input, tile_variant, clip in variants:
         x = torch.from_numpy(clip).float()[None]
-        masks[variant] = {k: (model(x).sigmoid()[0] >= threshold).numpy()
-                          for k, (model, threshold) in models.items()}
-        masks[variant]["classical"] = classical(clip)
+        masks[tile_variant] = {
+            k: (model(x).sigmoid()[0] >= threshold).numpy()
+            for k, (model, threshold) in models.items()
+        }
+        masks[tile_variant]["classical"] = classical(clip)
+        check_specs[(condition, csv_input)] = tile_variant
 
     verified = set()
     with (results / "clips.csv").open(newline="", encoding="utf-8") as stream:
         for row in csv.DictReader(stream):
-            variant, key = row["input"], row["model"]
-            if int(row["index"]) == CLIP_INDEX and row["condition"] == "standard" and variant in masks and key in masks[variant]:
-                prediction = torch.from_numpy(masks[variant][key])
+            spec = (row["condition"], row["input"])
+            key = row["model"]
+            if int(row["index"]) == CLIP_INDEX and spec in check_specs and key in masks[check_specs[spec]]:
+                tile_variant = check_specs[spec]
+                prediction = torch.from_numpy(masks[tile_variant][key])
                 iou = float(overlap(prediction, torch.from_numpy(target))[0])
                 if abs(iou - float(row["iou"])) > 1e-6:
-                    raise ValueError(f"Prediction differs from the published trial: {variant}, {key}")
-                verified.add((variant, key))
-    if verified != {(variant, key) for variant, outputs in masks.items() for key in outputs}:
+                    raise ValueError(f"Prediction differs from the published trial: {spec}, {key}")
+                verified.add((tile_variant, key))
+    expected_verified = {(tv, k) for tv, outputs in masks.items() for k in outputs}
+    if verified != expected_verified:
         raise ValueError("Missing published measurements for the selected clip")
 
-    scores = {(r["model"], r["input"]): r["iou"]["mean"] for r in report["summaries"]
-              if r["condition"] == "standard"}
+    scores = {
+        (r["condition"], r["model"], r["input"]): r["iou"]["mean"]
+        for r in report["summaries"]
+        if r["condition"] in ("standard", "speed4")
+    }
     parameters = {k: report["checkpoints"][k]["parameters"] for k in ("cnn3d", "convlstm")}
 
     primary = ocr_report["selected_primary"]
@@ -95,7 +117,7 @@ def load_experiment():
         "exact": exact_map,
         "chars": chars_map,
     }
-    return Film(opening, target, order, masks, scores, report["n"], parameters, ocr_data)
+    return Film(opening, speed4_opening, target, order, masks, scores, report["n"], parameters, ocr_data)
 
 
 def synthesize_ambient_wav(wav_path, duration=DURATION, sr=44100):
@@ -113,20 +135,15 @@ def synthesize_ambient_wav(wav_path, duration=DURATION, sr=44100):
     lift = np.clip((t - OCR) / 1.5, 0.0, 1.0)
     pad += lift * 0.10 * np.sin(2 * np.pi * 440.00 * t + 0.7)
 
-    # Gentle breathing LFO
     lfo = 0.85 + 0.15 * np.sin(2 * np.pi * 0.22 * t)
     env = np.ones_like(t)
-    # Fade in at start
     env *= np.clip(t / 0.8, 0.0, 1.0)
-    # Crisp 15ms cut to silence when frames freeze (FREEZE -> NETWORK)
     cut_out = 1.0 - np.clip((t - FREEZE) / 0.015, 0.0, 1.0)
     cut_in = np.clip((t - NETWORK) / 0.9, 0.0, 1.0)
     env *= np.where(t < NETWORK, cut_out, cut_in)
-    # Gentle fade out at end
     env *= np.clip((duration - t) / 1.2, 0.0, 1.0)
 
-    mono = pad * lfo * env * 0.10  # restrained ~-20 dBFS level
-    # Subtle stereo width via tiny Haas/phase offset
+    mono = pad * lfo * env * 0.10
     left = mono
     right = np.roll(mono, int(0.004 * sr))
     right[:int(0.004 * sr)] = 0.0

@@ -104,3 +104,108 @@ Values show `exact-string accuracy / character accuracy` (`k/160` exact).
 - **Representative successes:** Clip 48 (`HJY`, `0.860` / `0.823` / `0.919` IoU) and Clip 52 (`IDY`, `0.905` / `0.856` / `0.940` IoU) were read exactly by EasyOCR across 3D CNN, ConvLSTM, Classical, and Ground Truth; Clip 15 (`AUZY`) succeeded across all three despite `0.677` 3D CNN and `0.686` ConvLSTM IoU.
 - **Representative OCR-ceiling failures:** Clip 46 (`D5V` read as `DSV` on Ground Truth, 3D CNN, ConvLSTM, and Classical under EasyOCR; Tesseract read `D5V` on Ground Truth and 3D CNN); Clip 0 (`2P8N` -> `2PBN` on Ground Truth, `JPON` on 3D CNN, `JP8X` on Classical); Clip 16 (`BTK0` -> `BTKO` on Ground Truth).
 - **Representative reconstruction failures (GT OCR exact):** Clip 1 (`OYV` GT -> `JT` 3D CNN / `JX` ConvLSTM / `OT` Classical), Clip 2 (`9S` GT -> `95` across all three), Clip 3 (`SW5` GT -> `S1BS` 3D CNN / `S1` ConvLSTM / `S6S` Classical).
+
+## Pretrained scene text recognition (PARSeq & SVTRv2)
+
+Because EasyOCR (`0.762`) and Tesseract (`0.744`) missed roughly a quarter of clean ground-truth masks, we evaluated two stronger pretrained general-purpose scene text recognizers (`evaluate_str.py`, zero fine-tuning, no dictionaries or language models) using the exact same validation (`n = 64`) and held-out test (`n = 160`) splits:
+
+- **PARSeq context-free NAR** (`baudm/parseq`, `decode_ar=False, refine_iters=0`, validation-selected `inv_crop_pad2_up3`, unfiltered logits normalized to `A-Z0-9`): validation GT `0.906` (`58/64`), 3D CNN `0.609`, ConvLSTM `0.609`, Classical `0.719` (`mean_tmp = 0.646`).
+- **SVTRv2 CTC** (`openocr_svtrv2_ch.pth`, greedy CTC with alphanumeric logit masking `{blank} ∪ A-Za-z0-9`, validation-selected `cc4_close2_crop_pad2_up3`): validation GT `0.938` (`60/64`), 3D CNN `0.531`, ConvLSTM `0.531`, Classical `0.703` (`mean_tmp = 0.589`).
+- **PARSeq AR ablation** (`decode_ar=True, refine_iters=1`, `alnum` logits, `inv_crop_pad2_up3`): evaluated on `standard/ordered8` to measure whether autoregressive decoding changes accuracy on random strings.
+
+### Main held-out subset (`standard`, `ordered8`, `n = 160`)
+
+| Source | Mean IoU | PARSeq NAR Raw Exact | PARSeq NAR Preprocessed Exact (95% Wilson CI) | PARSeq NAR Char Acc | PARSeq AR Exact | SVTRv2 CTC Exact (95% Wilson CI) | SVTRv2 Char Acc |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Raw single frame | 0.000 | 0.000 (0/160) | 0.000 (0/160) [0.000, 0.023] | 0.000 | 0.000 (0/160) | 0.000 (0/160) [0.000, 0.023] | 0.000 |
+| Static CNN | 0.262 | 0.000 (0/160) | 0.000 (0/160) [0.000, 0.023] | 0.000 | 0.000 (0/160) | 0.000 (0/160) [0.000, 0.023] | 0.014 |
+| 3D CNN | **0.767** | 0.375 (60/160) | 0.619 (99/160) [0.542, 0.690] | 0.833 | 0.631 (101/160) | 0.481 (77/160) [0.405, 0.558] | 0.760 |
+| ConvLSTM | 0.752 | 0.331 (53/160) | 0.569 (91/160) [0.491, 0.643] | 0.819 | 0.594 (95/160) | 0.494 (79/160) [0.417, 0.570] | 0.741 |
+| Classical | 0.756 | **0.506 (81/160)** | **0.731 (117/160)** [0.658, 0.794] | **0.898** | **0.744 (119/160)** | **0.656 (105/160)** [0.580, 0.725] | **0.870** |
+| Ground truth | 1.000 | 0.731 (117/160) | 0.912 (146/160) [0.858, 0.947] | 0.971 | 0.912 (146/160) | 0.919 (147/160) [0.866, 0.952] | 0.972 |
+
+Raw unprocessed SVTRv2 CTC (`raw` 80x32 white-on-black) scored `0.444` (3D CNN), `0.431` (ConvLSTM), `0.606` (Classical), and `0.919` (Ground truth).
+
+### Generalization and temporal ablation (`n = 160`, Exact / Char Acc)
+
+| Condition | Engine | Raw frame | Static CNN | 3D CNN | ConvLSTM | Classical | Ground truth |
+|---|---|---:|---:|---:|---:|---:|---:|
+| New strings (`standard`) | PARSeq NAR | 0.000 / 0.000 | 0.000 / 0.000 | 0.619 / 0.833 | 0.569 / 0.819 | **0.731 / 0.898** | 0.912 / 0.971 |
+| New strings (`standard`) | SVTRv2 CTC | 0.000 / 0.000 | 0.000 / 0.014 | 0.481 / 0.760 | 0.494 / 0.741 | **0.656 / 0.870** | 0.919 / 0.972 |
+| DejaVu Serif (`font`) | PARSeq NAR | 0.000 / 0.000 | 0.000 / 0.000 | 0.412 / 0.699 | 0.400 / 0.697 | **0.425 / 0.731** | 0.912 / 0.971 |
+| DejaVu Serif (`font`) | SVTRv2 CTC | 0.000 / 0.000 | 0.000 / 0.024 | **0.212 / 0.552** | 0.206 / 0.570 | 0.188 / 0.473 | 0.931 / 0.976 |
+| STIX General (`stix`) | PARSeq NAR | 0.000 / 0.000 | 0.000 / 0.000 | 0.431 / 0.703 | 0.381 / 0.680 | **0.487 / 0.768** | 0.900 / 0.967 |
+| STIX General (`stix`) | SVTRv2 CTC | 0.000 / 0.000 | 0.000 / 0.014 | **0.244 / 0.574** | 0.169 / 0.505 | 0.225 / 0.495 | 0.950 / 0.982 |
+| 3 px/frame (`speed`) | PARSeq NAR | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.425 / 0.690** | 0.912 / 0.971 |
+| 3 px/frame (`speed`) | SVTRv2 CTC | 0.000 / 0.000 | 0.000 / 0.014 | 0.000 / 0.002 | 0.000 / 0.000 | **0.287 / 0.546** | 0.919 / 0.972 |
+| 4 px/frame (`speed4`) | PARSeq NAR | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.200 / 0.499** | 0.912 / 0.971 |
+| 4 px/frame (`speed4`) | SVTRv2 CTC | 0.000 / 0.000 | 0.000 / 0.014 | 0.000 / 0.000 | 0.000 / 0.000 | **0.100 / 0.336** | 0.919 / 0.972 |
+| Shuffled (`standard`) | PARSeq NAR | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.081 / 0.018** | 0.912 / 0.971 |
+| Shuffled (`standard`) | SVTRv2 CTC | 0.000 / 0.000 | 0.000 / 0.024 | 0.000 / 0.000 | 0.000 / 0.000 | **0.069 / 0.141** | 0.919 / 0.972 |
+
+### Failure-mode analysis (`standard`, `ordered8`, `n = 160`)
+
+- **Visually ambiguous characters dominate GT ceiling errors:** On `ground_truth`, all `14` PARSeq misses (`0->O`: 9, `O->0`: 4, `I->1`: 2 substitutions) and `13/13` SVTRv2 misses (`0->O`: 7, `O->0`: 4, `I->1`: 2, `0->G`: 1) stem from zero/O and I/1 glyph ambiguity in `DejaVuSans-Bold`/`DejaVuSansMono-Bold` at 20–29 px. Restricted to the `146` clips where GT PARSeq NAR succeeded, exact recognition was `67.1%` (3D CNN), `61.6%` (ConvLSTM), and `80.1%` (Classical).
+- **Fused contours hurt CNNs; fragmented strokes hurt Classical:** Under PARSeq NAR, `3D CNN` and `ConvLSTM` failures show lower precision (`0.815` / `0.809` vs `0.863` / `0.869` on successes) and negative connected-component delta (`mean cc_pred - cc_gt = -0.34` and `-0.38`; `44.3%` and `37.7%` fused contours `cc_pred < cc_gt`), producing character merges and `8->B`, `5->S`, `S->5` confusions. Conversely, `Classical` failures show higher fragmentation (`mean cc_pred - cc_gt = +0.72`; `37.2%` with `cc_pred > cc_gt`) and lower pixel recall (`0.750` vs `0.843` on successes).
+- **Low resolution & 2x2 dot size amplify losses:** On `3D CNN` (PARSeq NAR), strings with `size >= 26` reached `75.9%` (`41/54`) vs `49.2%` (`29/59`) for `size <= 22`; `dot = 1` reached `65.7%` vs `55.7%` for `dot = 2`. On `ConvLSTM`, `dot = 2` dropped exact accuracy from `64.6%` to `44.3%`, and `size <= 22` dropped to `42.4%`.
+
+All results in this section and [ocr_metrics.json](ocr_metrics.json) / [str_metrics.json](str_metrics.json) reflect **general-purpose pretrained** recognition without domain adaptation.
+
+## Ground-truth distinguishability audit
+
+To verify whether clean ground-truth recognition errors originate from rasterisation ambiguity or recogniser limitations, `audit_glyphs.py` rendered all 36 alphanumeric characters across all 4 fonts (`DejaVuSans-Bold`, `DejaVuSansMono-Bold`, `DejaVuSerif-Bold`, `STIXGeneralBol`) and sizes `14–29 px` (`630` character pairs per `(font, size)`, saved in [glyph_audit.json](glyph_audit.json)):
+
+- **Zero identical rasterised glyphs:** Out of `4 × 16 × 630 = 40,320` aligned pairs (allowing `±1 px` shifts), `0` pairs are pixel-identical.
+- **Near-identical `0/O` in `DejaVuSansMono-Bold`:** At sizes `14–20 px` (`size = 20` occurs in the `standard` test set, where sizes span `20–29 px`), `DejaVuSansMono-Bold` `'0'` and `'O'` differ by only `2–6` pixels (`IoU = 0.930–0.977`). Under `3×` bilinear upscaling + `PARSeq` `32×128` bicubic resizing, the mean pixel difference between `0` and `O` shrinks to `0.0228` (`2.3%`, vs `0.215` in `DejaVuSans-Bold`), and `1/I` shrinks to `0.0407` (`4.1%`).
+- **Evaluation integrity:** Cross-checking every row of [ocr_predictions.csv](ocr_predictions.csv) (`7,680` rows) and [str_predictions.csv](str_predictions.csv) (`14,400` rows) against `stimulus.py` found `0` label, exact-match, or edit-distance inconsistencies.
+
+## Classical template matching
+
+To measure the readable ceiling without neural OCR or privileged test metadata, `template_ocr.py` evaluates an unprivileged **font-aware sequence-level dynamic programming** recogniser ([template_predictions.csv](template_predictions.csv), [template_metrics.json](template_metrics.json)). It builds templates strictly from the two known training fonts (`DejaVuSans-Bold`, `DejaVuSansMono-Bold`, sizes `14–29 px`), combines local binary IoU and distance-transform (Chamfer) matching (`chamfer_w = 0.10, cc_min = 0` selected on the `64` validation clips), and rescores top composite hypotheses globally (`493.2 ms/clip` serial CPU). Known-font and unseen-font subsets are reported separately:
+
+| Split & Condition | Raw frame | Static CNN | 3D CNN | ConvLSTM | Classical | Ground truth |
+|---|---:|---:|---:|---:|---:|---:|
+| `orig_test` (`seed=1701`, known fonts) | 0.000 / 0.000 | 0.000 / 0.000 | 0.656 / 0.813 | 0.688 / 0.835 | **0.838 / 0.929** | **0.981 / 0.994** |
+| `fresh_test` (`seed=4242`, known fonts) | 0.000 / 0.000 | 0.000 / 0.000 | 0.694 / 0.853 | 0.738 / 0.872 | **0.900 / 0.958** | **0.981 / 0.994** |
+| `orig_test` DejaVu Serif (`font`, unseen) | 0.000 / 0.000 | 0.000 / 0.000 | 0.294 / 0.593 | **0.306 / 0.613** | 0.231 / 0.470 | 0.575 / 0.825 |
+| `orig_test` STIX General (`stix`, unseen) | 0.000 / 0.000 | 0.000 / 0.000 | **0.150 / 0.417** | 0.125 / 0.415 | 0.119 / 0.420 | 0.388 / 0.717 |
+| `orig_test` `3 px/frame` (`speed`) | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.631 / 0.821** | 0.981 / 0.994 |
+| `orig_test` `4 px/frame` (`speed4`) | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.431 / 0.731** | 0.981 / 0.994 |
+| `fresh_test` `3 px/frame` (`speed`) | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.725 / 0.869** | 0.981 / 0.994 |
+| `fresh_test` `4 px/frame` (`speed4`) | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.512 / 0.758** | 0.981 / 0.994 |
+| `orig_test` Shuffled (`standard`) | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.100 / 0.041** | 0.981 / 0.994 |
+
+Template DP reaches `64/64` (`100.0%`) on validation GT and `157/160` (`98.1%`, `99.4%` char acc, zero `0/O` or `1/I` errors) on both `orig_test` and `fresh_test` GT masks, and pushes `Classical shift-and-subtract` recognition to **83.8%** (`orig_test`) and **90.0%** (`fresh_test`, **95.8%** char accuracy). On unseen serif fonts (`DejaVu Serif`, `STIX General`), accuracy drops because templates exist only for the two training fonts.
+
+## Domain-adapted CTC recognition
+
+Keeping all reconstruction checkpoints frozen, `recognizer.py` trains one bounded lightweight CNN + 2-layer BiGRU + CTC model (`CTCRecognizer`, **`394,725` parameters**, `26.8 ms/clip` batched / `462.5 ms/clip` `bs=1`) for `2,400` updates exclusively on procedurally corrupted `train`-split masks (`15%` clean, `40%` fused-contour dilation/blur, `45%` fragmented-stroke erosion/dropout/speckles; best step `2,200` selected on validation `n = 64`). Results are saved in [ctc_predictions.csv](ctc_predictions.csv) and [ctc_metrics.json](ctc_metrics.json):
+
+| Split & Condition | Raw frame | Static CNN | 3D CNN | ConvLSTM | Classical | Ground truth |
+|---|---:|---:|---:|---:|---:|---:|
+| `orig_test` (`seed=1701`, known fonts) | 0.000 / 0.000 | 0.000 / 0.000 | 0.569 / 0.811 | 0.525 / 0.792 | **0.731 / 0.884** | 0.925 / 0.976 |
+| `fresh_test` (`seed=4242`, known fonts) | 0.000 / 0.000 | 0.000 / 0.000 | 0.562 / 0.810 | 0.531 / 0.810 | **0.744 / 0.888** | 0.944 / 0.983 |
+| `orig_test` DejaVu Serif (`font`, unseen) | 0.000 / 0.000 | 0.000 / 0.000 | **0.069 / 0.411** | 0.044 / 0.348 | 0.056 / 0.303 | 0.713 / 0.892 |
+| `orig_test` STIX General (`stix`, unseen) | 0.000 / 0.000 | 0.000 / 0.000 | **0.075 / 0.422** | 0.069 / 0.340 | **0.075 / 0.348** | 0.519 / 0.800 |
+| `orig_test` `3 px/frame` (`speed`) | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.275 / 0.513** | 0.925 / 0.976 |
+| `fresh_test` `4 px/frame` (`speed4`) | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | **0.094 / 0.390** | 0.944 / 0.983 |
+
+## Unified recognition comparison (`standard`, `ordered8`, `n = 160`)
+
+All methods use greedy/context-free decoding with zero dictionaries, language models, or privileged test metadata. On `fresh_test` (`seed = 4242`), all `160` string labels are strictly disjoint from `orig_test` (`seed = 1701`).
+
+| Recogniser | Category | Params | Latency (ms/clip) | Test Split | Static CNN | 3D CNN | ConvLSTM | Classical | Ground truth |
+|---|---|---:|---:|---|---:|---:|---:|---:|---:|
+| Tesseract (`psm 7`) | General OCR | — | 436.0 | `orig_test` | 0.0% / 0.6% | 35.0% / 62.3% | 29.4% / 62.5% | 37.5% / 67.8% | 74.4% / 90.8% |
+| EasyOCR (`recognize`) | General OCR | — | 2,365.2 | `orig_test` | 0.0% / 3.1% | 30.6% / 64.6% | 27.5% / 61.3% | 41.2% / 74.9% | 76.2% / 91.9% |
+| SVTRv2 (`CTC`) | General STR | 20.98M | 154.3 (bs=32) | `orig_test` | 0.0% / 1.4% | 48.1% / 76.0% | 49.4% / 74.1% | 65.6% / 87.0% | 91.9% / 97.2% |
+| PARSeq (`NAR`) | General STR | 23.83M | 64.0 (bs=32) | `orig_test` | 0.0% / 0.0% | 61.9% / 83.3% | 56.9% / 81.9% | 73.1% / 89.8% | 91.2% / 97.1% |
+| PARSeq (`NAR`) | General STR | 23.83M | 64.0 (bs=32) | `fresh_test` | 0.0% / 0.0% | 58.1% / 82.1% | 56.9% / 81.0% | 73.1% / 89.3% | 88.1% / 96.4% |
+| Domain CTC (`CTCRecognizer`) | Domain-adapted | 0.39M | 26.8 (bs=160) | `orig_test` | 0.0% / 0.0% | 56.9% / 81.1% | 52.5% / 79.2% | 73.1% / 88.4% | 92.5% / 97.6% |
+| Domain CTC (`CTCRecognizer`) | Domain-adapted | 0.39M | 26.8 (bs=160) | `fresh_test` | 0.0% / 0.0% | 56.2% / 81.0% | 53.1% / 81.0% | 74.4% / 88.8% | 94.4% / 98.3% |
+| Template DP (training fonts) | Classical CV | 0 | 493.2 | `orig_test` | 0.0% / 0.0% | **65.6% / 81.3%** | **68.8% / 83.5%** | **83.8% / 92.9%** | **98.1% / 99.4%** |
+| Template DP (training fonts) | Classical CV | 0 | 493.2 | `fresh_test` | 0.0% / 0.0% | **69.4% / 85.3%** | **73.8% / 87.2%** | **90.0% / 95.8%** | **98.1% / 99.4%** |
+
+Values are `exact-string accuracy / character accuracy (1 - CER)`. Across every single recogniser family, **Classical shift-and-subtract** produces more readable text than either learned temporal network, while **Classical Template DP** establishes the known-font readable ceiling (**98.1%** GT, **90.0%** Classical on `fresh_test`) and **PARSeq NAR** remains the strongest zero-shot recogniser across unseen serif fonts (**91.2%** `font` / **90.0%** `stix` GT).
+
+

@@ -25,20 +25,22 @@ The **11,324-parameter ConvLSTM recovered unseen text directly from eight raw fr
 
 ## Can OCR read the reconstructed masks?
 
-Achieving ~0.76 mask IoU did **not** translate to near-100% OCR recognition. Evaluating pretrained OCR without dictionaries or language-model correction (validation-selected `easyocr_recognize` with polarity inversion, foreground crop, 2 px pad, and 3x bilinear upscaling; cross-checked with `tesseract --psm 7`) on the 160 held-out clips revealed a gap between pixel overlap and exact-string readability—and reversed the ranking between the 3D CNN and the classical decoder:
+Achieving ~0.76 mask IoU does **not** guarantee high exact-string OCR, and recognition accuracy depends strongly on the recogniser family. Evaluating six recognisers without dictionaries, language models, or test metadata across `n = 160` held-out clips (`seed = 1701`) and an untouched disjoint test set (`seed = 4242`, `n = 160`) separates general-purpose OCR/STR from font-aware classical template matching and domain-adapted CTC recognition:
 
-| Source | Mean IoU | Exact-string acc (EasyOCR) | Char acc `1 - CER` | Tesseract exact acc |
-|---|---:|---:|---:|---:|
-| Raw single frame | 0.000 | 0.0% (0/160) | 0.0% | 0.0% (0/160) |
-| Static CNN | 0.262 | 0.0% (0/160) | 3.1% | 0.0% (0/160) |
-| 3D CNN | **0.767** | 30.6% (49/160) | 64.6% | 35.0% (56/160) |
-| CNN + ConvLSTM | 0.752 | 27.5% (44/160) | 61.3% | 29.4% (47/160) |
-| Shift + subtract | 0.756 | **41.2% (66/160)** | **74.9%** | **37.5% (60/160)** |
-| Ground-truth masks (OCR ceiling) | 1.000 | 76.2% (122/160) | 91.9% | 74.4% (119/160) |
+| Source | Mean IoU | EasyOCR (General) | PARSeq NAR (General) | Domain CTC (0.39M) | Template DP (0 params, known fonts) |
+|---|---:|---:|---:|---:|---:|
+| Static CNN | 0.262 | 0.0% / 3.1% | 0.0% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% |
+| 3D CNN | **0.767** | 30.6% / 64.6% | 61.9% / 83.3% | 56.9% / 81.1% | **65.6% / 81.3%** (`69.4%` fresh) |
+| CNN + ConvLSTM | 0.752 | 27.5% / 61.3% | 56.9% / 81.9% | 52.5% / 79.2% | **68.8% / 83.5%** (`73.8%` fresh) |
+| Shift + subtract | 0.756 | **41.2% / 74.9%** | **73.1% / 89.8%** | **73.1% / 88.4%** | **83.8% / 92.9%** (**`90.0%`** fresh) |
+| Ground-truth masks | 1.000 | 76.2% / 91.9% | 91.2% / 97.1% | 92.5% / 97.6% (`94.4%` fresh) | **98.1% / 99.4%** |
 
-Even on clean 80 × 32 ground-truth masks without dictionary priors, pretrained OCR misses ~24% of strings due to glyph ambiguities (`5`/`S`, `0`/`O`, `8`/`B`, `1`/`I`). On reconstructed masks, small stroke breaks and jagged contours drop exact-string accuracy further, while Shift + subtract outperforms both CNNs by preserving cleaner character edges. Shuffling frames collapses EasyOCR exact-string accuracy to 0/160 for both 3D CNN and ConvLSTM (and 6/160 for Shift + subtract).
+Values are `exact-string accuracy / character accuracy (1 - CER)` on `orig_test` (`seed = 1701`). Key conclusions:
+1. **Why general OCR missed ~24% of ground truth:** An exhaustive glyph audit (`0` identical pairs across `40,320` comparisons) shows `DejaVuSansMono-Bold` `0/O` differs by only `2–6` native pixels at sizes `14–20`, which resizing blurs. Font-aware **Template DP** resolves those cleanly (**98.1%** GT).
+2. **IoU vs readability reversal:** Despite slightly lower mask IoU (`0.756` vs `0.767`), **Shift + subtract** consistently achieves the highest OCR accuracy across all six recognisers (**90.0%** exact / **95.8%** char acc on `fresh_test` via Template DP) because CNN upsampling fuses narrow strokes while Shift + subtract keeps boundaries sharper.
+3. **Generalisation tradeoff:** Domain-adapted `CTCRecognizer` (`394,725` params, trained solely on procedurally degraded train masks) beats PARSeq on in-domain ground truth (`94.4%` vs `88.1%` on `fresh_test`), while general-purpose **PARSeq NAR** retains strong zero-shot accuracy on unseen serif fonts (`91.2%` / `90.0%` GT).
 
-[OCR evaluation script](evaluate_ocr.py) · [Per-sample OCR predictions](results/ocr_predictions.csv) · [OCR summary metrics](results/ocr_metrics.json) · [Full OCR tables](results/REPORT.md#ocr-evaluation)
+[Glyph audit](audit_glyphs.py) · [OCR eval](evaluate_ocr.py) · [PARSeq & SVTRv2 eval](evaluate_str.py) · [Template DP](template_ocr.py) · [Domain CTC](recognizer.py) · [Full report](results/REPORT.md#ocr-evaluation)
 
 ## Reproduce the run
 
@@ -49,7 +51,11 @@ python -m pip install -r requirements.txt
 python -m unittest -v
 python train.py --out runs/reproduction
 python evaluate.py --out runs/reproduction --samples 160
+python audit_glyphs.py
 python evaluate_ocr.py --out runs/reproduction --samples 160
+python evaluate_str.py --out runs/reproduction --samples 160
+python template_ocr.py --out runs/reproduction --samples 160
+python recognizer.py --out runs/reproduction --samples 160
 python demo.py --out runs/reproduction
 python animation/render.py
 ```
@@ -85,6 +91,6 @@ The main test uses 160 held-out clips. Paired rerenders isolate dot seed, font a
 
 ## Scope
 
-This run tests one training seed, stationary glyph masks, two training fonts, binary dots and a small family of integer translations. Its frame-count curves use the same eight-frame training regime at every prefix length. Compression robustness, arbitrary velocities and transfer to natural video remain open. The first held-out example supplies the 12-second reveal independently of its score, while the 42-second LinkedIn animation uses held-out clip 48 (`HJY`).
+This run tests one training seed, stationary glyph masks, two training fonts, binary dots and a small family of integer translations. Its frame-count curves use the same eight-frame training regime at every prefix length. Compression robustness, arbitrary velocities and transfer to natural video remain open. The first held-out example supplies the 12-second reveal independently of its score, while the 48-second LinkedIn animation uses held-out clip 48 (`HJY`).
 
 SpookyBench studies video-language understanding. Tangemann and colleagues study zero-shot transfer to dots. Ghost Font and its existing decoder explicitly discuss recovery by motion analysis. This experiment asks how much a small network can learn **with direct mask supervision on dots**. [Sources, methods, limitations and proposed directions](REFERENCES.md)

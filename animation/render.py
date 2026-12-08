@@ -22,7 +22,7 @@ from classical import classical
 from evaluate import load_models
 from stimulus import sample
 from train import overlap
-from scenes import Film, SIZE, OPENING_FRAMES, DURATION, FREEZE, NETWORK, OCR
+from scenes import Film, SIZE, OPENING_FRAMES, DURATION, FREEZE, STATIC, OCR
 
 FPS = 30
 CLIP_INDEX = 48
@@ -32,7 +32,9 @@ CLIP_INDEX = 48
 def load_experiment():
     results = ROOT / "results"
     report = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
-    ocr_report = json.loads((results / "ocr_metrics.json").read_text(encoding="utf-8"))
+    str_report = json.loads((results / "str_metrics.json").read_text(encoding="utf-8"))
+    tmpl_report = json.loads((results / "template_metrics.json").read_text(encoding="utf-8"))
+    ctc_report = json.loads((results / "ctc_metrics.json").read_text(encoding="utf-8"))
     torch.set_num_threads(2)
 
     opening, target, metadata = sample(CLIP_INDEX, "test", report["seed"], preroll=OPENING_FRAMES - 8)
@@ -86,36 +88,52 @@ def load_experiment():
         for r in report["summaries"]
         if r["condition"] in ("standard", "speed4")
     }
-    parameters = {k: report["checkpoints"][k]["parameters"] for k in ("cnn3d", "convlstm")}
+    parameters = {k: report["checkpoints"][k]["parameters"] for k in ("static", "cnn3d", "convlstm")}
 
-    primary = ocr_report["selected_primary"]
-    exact_map, chars_map = {}, {}
-    for row in ocr_report["summaries"]:
-        if row.get("role") == "primary" and row["condition"] == "standard" and row["input"] == "ordered8":
-            exact_map[row["source"]] = row["exact_accuracy"]
-            chars_map[row["source"]] = row["char_accuracy"]
+    def extract_metrics(rows, **filters):
+        exact_m, char_m = {}, {}
+        for row in rows:
+            if all(row.get(k) == v for k, v in filters.items()):
+                exact_m[row["source"]] = row["exact_accuracy"]
+                char_m[row["source"]] = row["char_accuracy"]
+        return exact_m, char_m
 
+    parseq_exact, parseq_chars = extract_metrics(
+        str_report["summaries"], role="parseq_nar", condition="standard", input="ordered8"
+    )
+    tmpl_exact, tmpl_chars = extract_metrics(
+        tmpl_report["summaries"], split_tag="orig_test", condition="standard", input="ordered8"
+    )
+    ctc_exact, ctc_chars = extract_metrics(
+        ctc_report["summaries"], split_tag="orig_test", condition="standard", input="ordered8"
+    )
+
+    sel_p = str_report["selected_parseq"]
     clip_pred = None
-    with (results / "ocr_predictions.csv").open(newline="", encoding="utf-8") as stream:
+    with (results / "str_predictions.csv").open(newline="", encoding="utf-8") as stream:
         for row in csv.DictReader(stream):
             if (int(row["index"]) == CLIP_INDEX
                     and row["condition"] == "standard"
                     and row["input"] == "ordered8"
                     and row["source"] == "cnn3d"
-                    and row["engine"] == primary["engine"]
-                    and row["pipeline"] == primary["pipeline"]):
+                    and row["engine"] == sel_p["engine"]
+                    and row["pipeline"] == sel_p["pipeline"]):
                 clip_pred = row["pred_text"]
                 break
     if clip_pred is None:
-        raise ValueError("Missing OCR prediction for showcase clip")
+        raise ValueError("Missing PARSeq prediction for showcase clip")
 
     ocr_data = {
-        "engine": "EasyOCR",
         "label": metadata["label"],
         "clip_pred": clip_pred,
-        "n": ocr_report["n"],
-        "exact": exact_map,
-        "chars": chars_map,
+        "n": str_report["n"],
+        "parseq_exact": parseq_exact,
+        "parseq_chars": parseq_chars,
+        "template_exact": tmpl_exact,
+        "template_chars": tmpl_chars,
+        "ctc_exact": ctc_exact,
+        "ctc_chars": ctc_chars,
+        "ctc_params": ctc_report["parameters"],
     }
     return Film(opening, speed4_opening, target, order, masks, scores, report["n"], parameters, ocr_data)
 
@@ -125,7 +143,6 @@ def synthesize_ambient_wav(wav_path, duration=DURATION, sr=44100):
     n = int(duration * sr)
     t = np.linspace(0.0, duration, n, endpoint=False)
 
-    # Warm D-minor/ninth drone (D3, A3, E4, F#4 subtle lift in OCR section)
     pad = (
         0.48 * np.sin(2 * np.pi * 146.83 * t)
         + 0.28 * np.sin(2 * np.pi * 220.00 * t + 0.4)
@@ -139,8 +156,8 @@ def synthesize_ambient_wav(wav_path, duration=DURATION, sr=44100):
     env = np.ones_like(t)
     env *= np.clip(t / 0.8, 0.0, 1.0)
     cut_out = 1.0 - np.clip((t - FREEZE) / 0.015, 0.0, 1.0)
-    cut_in = np.clip((t - NETWORK) / 0.9, 0.0, 1.0)
-    env *= np.where(t < NETWORK, cut_out, cut_in)
+    cut_in = np.clip((t - STATIC) / 0.9, 0.0, 1.0)
+    env *= np.where(t < STATIC, cut_out, cut_in)
     env *= np.clip((duration - t) / 1.2, 0.0, 1.0)
 
     mono = pad * lfo * env * 0.10

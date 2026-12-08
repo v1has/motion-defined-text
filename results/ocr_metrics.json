@@ -2,7 +2,7 @@
   "n": 160,
   "val_samples": 64,
   "seed": 1701,
-  "tesseract_exe": "C:\\Program Files\\Tesseract-OCR\\tesseract.exe",
+  "tesseract_exe": "tesseract",
   "selected_primary": {
     "engine": "easyocr_recognize",
     "pipeline": "inv_crop_pad2_up3",

@@ -27,6 +27,40 @@ CLIP_INDEX = 48
 
 
 @torch.inference_mode()
+def classical_intermediates(clip):
+    """Return genuine shift, bidirectional residuals, and normalized evidence from classical.py."""
+    t, h, w = clip.shape
+    a, b = clip[:-1], clip[1:]
+    now = b[:, 1:h - 1, 4:w - 4]
+    candidates = [(dy, dx) for dy in range(-1, 2) for dx in range(-4, 5)]
+    bg = min(candidates, key=lambda v: float(np.mean(now != a[:, 1 - v[0]:h - 1 - v[0], 4 - v[1]:w - 4 - v[1]])))
+
+    def residual(dy, dx):
+        y0, y1 = max(0, dy), min(h, h + dy)
+        x0, x1 = max(0, dx), min(w, w + dx)
+        dest = np.s_[y0:y1, x0:x1]
+        src = np.s_[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+        diff = (b[:, dest[0], dest[1]] != a[:, src[0], src[1]]).mean(0)
+        total, count = np.zeros((2, h, w), np.float32)
+        for area in (dest, src):
+            total[area] += diff
+            count[area] += 1
+        return total / np.maximum(1, count)
+
+    res_bg_raw = residual(*bg)
+    res_neg_raw = residual(-bg[0], -bg[1])
+    ev_raw = np.clip(res_bg_raw - res_neg_raw, 0.0, None)
+    norm_res = max(1e-6, float(max(res_bg_raw.max(), res_neg_raw.max())))
+    norm_ev = max(1e-6, float(ev_raw.max()))
+    return {
+        "bg": bg,
+        "res_bg": np.clip(res_bg_raw / norm_res, 0.0, 1.0),
+        "res_neg": np.clip(res_neg_raw / norm_res, 0.0, 1.0),
+        "evidence": np.clip(ev_raw / norm_ev, 0.0, 1.0),
+    }
+
+
+@torch.inference_mode()
 def load_experiment():
     results = ROOT / "results"
     report = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
@@ -133,7 +167,8 @@ def load_experiment():
         "ctc_chars": ctc_chars,
         "ctc_params": ctc_report["parameters"],
     }
-    return Film(opening, speed4_opening, target, order, masks, scores, report["n"], parameters, ocr_data)
+    classical_steps = classical_intermediates(video)
+    return Film(opening, speed4_opening, target, order, masks, scores, report["n"], parameters, ocr_data, classical_steps)
 
 
 def render(film, ffmpeg, output, preview):

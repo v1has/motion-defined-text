@@ -32,7 +32,6 @@ from evaluate_ocr import (
     levenshtein,
     summarize_records,
 )
-from evaluate_str import STRRunner
 from stimulus import partition, sample
 from train import batch, overlap
 
@@ -426,7 +425,7 @@ def main(args):
         f"unique_labels={len(fresh_labels)}, orig_unique_labels={len(orig_labels)})...",
         flush=True,
     )
-    str_runner = STRRunner(batch_size=32)
+    fresh_main_parseq = None
     for condition, variant, _ in eval_specs:
         records = generate_masks_for_indices(
             args.out, fresh_indices, "test", args.fresh_seed, condition, variant, "fresh_test"
@@ -457,55 +456,62 @@ def main(args):
 
         # Head-to-head pretrained PARSeq NAR check on untouched fresh standard/ordered8
         if condition == "standard" and variant == "ordered8":
-            fresh_main_parseq = {}
-            for src in SOURCES:
-                preds = str_runner.run_batch("parseq_nar_raw", "inv_crop_pad2_up3", [r["masks"][src] for r in records])
-                p_rows = []
-                for r, (raw_txt, norm_txt) in zip(records, preds):
-                    gt = r["meta"]["label"]
-                    p_rows.append(
+            try:
+                from evaluate_str import STRRunner
+                str_runner = STRRunner(batch_size=32)
+            except ImportError as exc:
+                print(f"  [fresh_test PARSeq NAR skipped: install requirements-ocr.txt ({exc})]", flush=True)
+                str_runner = None
+            if str_runner is not None:
+                fresh_main_parseq = {}
+                for src in SOURCES:
+                    preds = str_runner.run_batch("parseq_nar_raw", "inv_crop_pad2_up3", [r["masks"][src] for r in records])
+                    p_rows = []
+                    for r, (raw_txt, norm_txt) in zip(records, preds):
+                        gt = r["meta"]["label"]
+                        p_rows.append(
+                            {
+                                "split_tag": "fresh_test",
+                                "index": r["meta"]["index"],
+                                "condition": condition,
+                                "input": variant,
+                                "source": src,
+                                "engine": "parseq_nar_raw",
+                                "pipeline": "inv_crop_pad2_up3",
+                                "gt_label": gt,
+                                "raw_text": raw_txt,
+                                "pred_text": norm_txt,
+                                "exact_match": int(norm_txt == gt),
+                                "edit_distance": levenshtein(gt, norm_txt),
+                                "gt_len": len(gt),
+                                "mask_iou": round(r["ious"][src], 6),
+                                "face": r["meta"]["face"],
+                                "size": r["meta"]["size"],
+                                "dx": r["meta"]["dx"],
+                                "dy": r["meta"]["dy"],
+                                "dot": r["meta"]["dot"],
+                            }
+                        )
+                    fresh_main_parseq[src] = p_rows
+                    all_rows.extend(p_rows)
+                    s = summarize_records(p_rows)
+                    summaries.append(
                         {
                             "split_tag": "fresh_test",
-                            "index": r["meta"]["index"],
+                            "role": "parseq_nar",
+                            "engine": "parseq_nar_raw",
+                            "pipeline": "inv_crop_pad2_up3",
                             "condition": condition,
                             "input": variant,
                             "source": src,
-                            "engine": "parseq_nar_raw",
-                            "pipeline": "inv_crop_pad2_up3",
-                            "gt_label": gt,
-                            "raw_text": raw_txt,
-                            "pred_text": norm_txt,
-                            "exact_match": int(norm_txt == gt),
-                            "edit_distance": levenshtein(gt, norm_txt),
-                            "gt_len": len(gt),
-                            "mask_iou": round(r["ious"][src], 6),
-                            "face": r["meta"]["face"],
-                            "size": r["meta"]["size"],
-                            "dx": r["meta"]["dx"],
-                            "dy": r["meta"]["dy"],
-                            "dot": r["meta"]["dot"],
+                            **s,
                         }
                     )
-                fresh_main_parseq[src] = p_rows
-                all_rows.extend(p_rows)
-                s = summarize_records(p_rows)
-                summaries.append(
-                    {
-                        "split_tag": "fresh_test",
-                        "role": "parseq_nar",
-                        "engine": "parseq_nar_raw",
-                        "pipeline": "inv_crop_pad2_up3",
-                        "condition": condition,
-                        "input": variant,
-                        "source": src,
-                        **s,
-                    }
-                )
-                print(
-                    f"  [fresh_test PARSeq NAR] {src:12s}: exact={s['exact_count']:3d}/{s['n']} "
-                    f"({s['exact_accuracy']:.3f}) char={s['char_accuracy']:.3f}",
-                    flush=True,
-                )
+                    print(
+                        f"  [fresh_test PARSeq NAR] {src:12s}: exact={s['exact_count']:3d}/{s['n']} "
+                        f"({s['exact_accuracy']:.3f}) char={s['char_accuracy']:.3f}",
+                        flush=True,
+                    )
 
     csv_path = args.out / "ctc_predictions.csv"
     with csv_path.open("w", newline="", encoding="utf-8") as stream:
@@ -532,7 +538,7 @@ def main(args):
         "error_breakdown": {
             "orig_test_ctc": error_breakdown(orig_main_rows),
             "fresh_test_ctc": error_breakdown(fresh_main_ctc),
-            "fresh_test_parseq_nar": error_breakdown(fresh_main_parseq),
+            "fresh_test_parseq_nar": error_breakdown(fresh_main_parseq) if fresh_main_parseq else None,
         },
     }
     metrics_path = args.out / "ctc_metrics.json"

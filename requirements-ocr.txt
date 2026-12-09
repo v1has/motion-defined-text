@@ -1,7 +1,6 @@
 # Optional dependencies for external OCR and scene-text recognition benchmarks
 # (evaluate_ocr.py and evaluate_str.py). Also requires a Tesseract 5.x system binary on PATH.
 easyocr==1.7.2
-opencv-python==5.0.0.93
 timm==1.0.31
 pytorch-lightning==2.6.6
 nltk==3.10.4

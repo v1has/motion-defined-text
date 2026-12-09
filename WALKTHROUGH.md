@@ -90,4 +90,4 @@ python demo.py --out results
 ```
 
 - **Input:** Included checkpoints (`results/static.pt`, `results/cnn3d.pt`, `results/convlstm.pt`) and deterministic clip samples from `stimulus.py`.
-- **Output:** Renders [`render`](demo.py#L175) artifacts into `results/` directly without FFmpeg or retraining. To run the 160-clip mask evaluation directly from those checkpoints, run `python evaluate.py --out results --samples 160`; see [Full reproduction](README.md#full-reproduction) for end-to-end training and optional external OCR/STR benchmarks.
+- **Output:** Renders [`render`](demo.py#L175) artifacts into `results/` directly without FFmpeg or retraining. To run the 160-clip mask evaluation safely from those checkpoints into a separate folder (`MASK_REPORT.md`, `metrics.json`, `clips.csv`), run `python evaluate.py --out results --save-dir runs/eval --samples 160`; see [Full reproduction](README.md#full-reproduction) for end-to-end training and optional external OCR/STR benchmarks.

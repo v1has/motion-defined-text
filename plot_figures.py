@@ -852,10 +852,6 @@ def plot_readme_strips(metrics_data, str_data, out_dir):
     fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
 
     # 8. fig_ocr_contrast.png
-    clip6, _, meta6 = sample(6, "test", seed)
-    x6 = torch.from_numpy(clip6).float()[None]
-    m6_3d = (models["cnn3d"][0](x6).sigmoid()[0] >= models["cnn3d"][1]).numpy()
-    m6_cls = classical(clip6)
     fig, ax = new_canvas(960, 170)
     # Left: Clip 48 clean match
     ax.text(20, 22, "Clip 48 (truth: HJY)", fontsize=9.5, fontweight="bold", color=INK)
@@ -868,18 +864,22 @@ def plot_readme_strips(metrics_data, str_data, out_dir):
 
     ax.plot([446, 446], [18, 152], color=RULE, linewidth=1.1)
 
-    # Right: Clip 6 fused CNN vs crisp Classical
-    lbl6 = meta6["label"]
-    ax.text(476, 22, f"Clip 6 (truth: {lbl6}) — fused vs sharp strokes", fontsize=9.5, fontweight="bold", color=INK)
-    draw_tile(ax, m6_3d.astype(np.float32), 476, 42, 130, 52)
-    ax.text(618, 68, f"3D CNN ({ious[('standard','ordered8',6,'cnn3d')]:.2f}) →", fontsize=8.6, color=MUTED, va="center")
-    p6_3d = parseq_preds.get(("standard", "ordered8", 6, "cnn3d"), "?")
-    ax.text(786, 68, f"\"{p6_3d}\" (mismatch)", fontsize=10.5, fontweight="bold", color="#A85C10", va="center")
+    # Right: Clip 12 IoU vs readability reversal (3D CNN higher IoU fails -> Classical lower IoU succeeds)
+    clip12, _, meta12 = sample(12, "test", seed)
+    x12 = torch.from_numpy(clip12).float()[None]
+    m12_3d = (models["cnn3d"][0](x12).sigmoid()[0] >= models["cnn3d"][1]).numpy()
+    m12_cls = classical(clip12)
+    lbl12 = meta12["label"]
+    ax.text(476, 22, f"Clip 12 (truth: {lbl12}) — higher IoU ≠ readable", fontsize=9.5, fontweight="bold", color=INK)
+    draw_tile(ax, m12_3d.astype(np.float32), 476, 42, 130, 52)
+    ax.text(618, 68, f"3D CNN ({ious[('standard','ordered8',12,'cnn3d')]:.3f}) →", fontsize=8.6, color=MUTED, va="center")
+    p12_3d = parseq_preds.get(("standard", "ordered8", 12, "cnn3d"), "?")
+    ax.text(786, 68, f"\"{p12_3d}\" (mismatch)", fontsize=10.5, fontweight="bold", color="#A85C10", va="center")
 
-    draw_tile(ax, m6_cls.astype(np.float32), 476, 104, 130, 52)
-    ax.text(618, 130, f"Classical ({ious[('standard','ordered8',6,'classical')]:.2f}) →", fontsize=8.6, color=MUTED, va="center")
-    p6_cls = parseq_preds.get(("standard", "ordered8", 6, "classical"), "?")
-    ax.text(786, 130, f"\"{p6_cls}\" (exact)", fontsize=10.5, fontweight="bold", color="#0F766E", va="center")
+    draw_tile(ax, m12_cls.astype(np.float32), 476, 104, 130, 52)
+    ax.text(618, 130, f"Classical ({ious[('standard','ordered8',12,'classical')]:.3f}) →", fontsize=8.6, color=MUTED, va="center")
+    p12_cls = parseq_preds.get(("standard", "ordered8", 12, "classical"), "?")
+    ax.text(786, 130, f"\"{p12_cls}\" (exact)", fontsize=10.5, fontweight="bold", color="#0F766E", va="center")
     p = out_dir / "fig_ocr_contrast.png"
     fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
 

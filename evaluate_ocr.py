@@ -20,7 +20,6 @@ from concurrent.futures import ThreadPoolExecutor
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import cv2
-import easyocr
 import numpy as np
 from PIL import Image
 import torch
@@ -182,6 +181,7 @@ class OCREngineRunner:
     @property
     def reader(self):
         if self._easyocr_reader is None:
+            import easyocr
             self._easyocr_reader = easyocr.Reader(["en"], gpu=False, verbose=False)
         return self._easyocr_reader
 

@@ -30,7 +30,7 @@ Given an `8 × 32 × 80` binary clip with zero optical-flow pretraining, we comp
 ![ConvLSTM recurrent architecture unrolling frames 01–08 through shared encoder and h1–h8 states to HJY](results/fig_convlstm.png)
 
 ### Joint spatial-temporal filtering — 3D CNN (`11,144` params)
-[`VideoCNN`](models.py#L21) skips recurrence altogether: it stacks all 8 frames into a single `(8, 32, 80)` volume, sweeps `Conv3d (2×5×5)` and `(2×3×3)` kernels across 3-frame motion pockets, mean-pools over time, and upsamples (`0.767` mean IoU across 160 clips; `0.86` on Clip 48). Because it slightly outperforms the larger ConvLSTM, sequential memory is unnecessary over 8-frame windows.
+[`VideoCNN`](models.py#L21) stacks all 8 frames into a `(8, 32, 80)` volume, sweeps `Conv3d (2×5×5)` and `(2×3×3)` kernels across 3-frame pockets, mean-pools over time, and upsamples (`0.767` mean IoU across 160 clips; `0.86` on Clip 48). In this single-seed run on stationary 8-frame synthetic clips, the tested 3D CNN (`11,144` params) slightly outperformed the tested ConvLSTM (`11,324` params) (`0.767` vs `0.752` IoU); longer sequences, moving targets, or different capacities remain untested.
 
 ![3D CNN stacking frames 01–08 with a 3-frame spatial-temporal kernel prism to decode HJY](results/fig_cnn3d.png)
 
@@ -76,9 +76,9 @@ During training, words move horizontally at only `1–2 px/frame`. When accelera
 
 ## 5. Mask overlap ≠ readable text (OCR benchmark)
 
-Pixel IoU does not guarantee readability: thin stroke breaks or merged character edges barely affect IoU yet flip letters during recognition. Compare **Clip 48** (clean `"HJY"`) against **Clip 6 (`36JY`)**, where 3D CNN `PixelShuffle` upsampling fuses neighboring strokes (`"EBIY"`) while Classical keeps characters separated (`"36JY"`):
+Higher mask IoU does not guarantee readability: thin merged strokes barely lower pixel overlap yet flip characters during recognition. Compare **Clip 48** (`"HJY"`) against **Clip 12 (`C4XY`)**, where the 3D CNN reaches higher IoU (`0.816`) yet `PARSeq` misreads `"CAXY"`, while Classical scores lower IoU (`0.682`) yet keeps the `4` separated so `PARSeq` reads **`"C4XY"`**:
 
-![Clip 48 clean recognition vs Clip 6 fused 3D CNN contours (EBIY) vs sharp Classical strokes (36JY)](results/fig_ocr_contrast.png)
+![Clip 48 clean recognition vs Clip 12 IoU reversal (3D CNN 0.816 IoU -> CAXY vs Classical 0.682 IoU -> C4XY)](results/fig_ocr_contrast.png)
 
 We evaluate six recognisers with zero dictionaries, language models, or privileged test metadata across **original held-out test (`orig_test`, `seed=1701`, `n=160`)** and an untouched disjoint **fresh test (`fresh_test`, `seed=4242`, `n=160`)**, reporting three distinct metrics:
 - **Mask IoU:** binary pixel overlap (`0–1`).
@@ -117,11 +117,11 @@ python -m pip install -r requirements.txt
 python demo.py --out results
 ```
 
-Run `python -m unittest -v` for the 5 generator/model sanity checks, or `python evaluate.py --out results --samples 160` to rescore saved checkpoints. See [WALKTHROUGH.md](WALKTHROUGH.md) to trace Clip 48 (`HJY`) file-by-file.
+Run `python -m unittest -v` for the 5 generator/model sanity checks, or `python evaluate.py --out results --save-dir runs/eval --samples 160` to write `MASK_REPORT.md`, `metrics.json`, and `clips.csv` into `runs/eval/` without touching [REPORT.md](results/REPORT.md). See [WALKTHROUGH.md](WALKTHROUGH.md) to trace Clip 48 (`HJY`) file-by-file.
 
 ## Full reproduction
 
-Install core dependencies (`requirements.txt`) for training, glyph auditing, Template DP, Domain CTC, plotting, and demos. Optional external OCR/STR evaluation (`evaluate_ocr.py`, `evaluate_str.py`) additionally requires [requirements-ocr.txt](requirements-ocr.txt) and Tesseract 5.x on `PATH`:
+Install core dependencies (`requirements.txt`, which includes OpenCV for glyph auditing, Template DP, and Domain CTC training/eval). Optional external OCR/STR evaluation (`evaluate_ocr.py`, `evaluate_str.py`, and the optional PARSeq check in `recognizer.py`) additionally requires [requirements-ocr.txt](requirements-ocr.txt) and Tesseract 5.x on `PATH`:
 
 ```sh
 python -m pip install -r requirements.txt

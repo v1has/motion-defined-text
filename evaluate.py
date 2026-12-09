@@ -76,11 +76,13 @@ def write_tables(out, report):
               "|---|---:|---:|---:|"]
     for name, spec in report["checkpoints"].items():
         lines.append(f"| {name} | {spec['parameters']:,} | {spec['step']} | {spec['threshold']:.2f} |")
-    (out/"REPORT.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
+    (out/"MASK_REPORT.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
 
 
 @torch.inference_mode()
-def evaluate(out, n):
+def evaluate(out, n, save_dir=None):
+    dest = out if save_dir is None else save_dir
+    dest.mkdir(parents=True, exist_ok=True)
     config = json.loads((out/"config.json").read_text())
     torch.set_num_threads(config["threads"])
     seed = config["seed"]
@@ -115,7 +117,7 @@ def evaluate(out, n):
                     for m, j, d in zip(meta, iou.tolist(), dice.tolist()):
                         rows.append({**m, "condition": condition, "input": variant, "model": name,
                                      "iou": j, "dice": d})
-    with (out/"clips.csv").open("w", newline="") as stream:
+    with (dest/"clips.csv").open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
@@ -140,8 +142,8 @@ def evaluate(out, n):
     report = dict(n=n, seed=seed, summaries=summary, checkpoints=checkpoints,
                   paired_iou_differences={k: interval(v) for k, v in differences.items()},
                   static_audit={k: interval(v) for k, v in gaps.items()})
-    (out/"metrics.json").write_text(json.dumps(report, indent=2))
-    write_tables(out, report)
+    (dest/"metrics.json").write_text(json.dumps(report, indent=2))
+    write_tables(dest, report)
     for row in summary:
         if row["input"] == "ordered8":
             print(row["condition"], row["model"], round(row["iou"]["mean"], 3))
@@ -150,8 +152,10 @@ def evaluate(out, n):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("results"))
+    parser.add_argument("--save-dir", type=Path, default=None,
+                        help="Directory for MASK_REPORT.md, metrics.json, and clips.csv (defaults to --out)")
     parser.add_argument("--samples", type=int, default=160)
     args = parser.parse_args()
     if args.samples < 2:
         parser.error("At least two samples are required for the mismatch control")
-    evaluate(args.out, args.samples)
+    evaluate(args.out, args.samples, args.save_dir)

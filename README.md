@@ -1,45 +1,41 @@
 # Motion-defined text
 
-Can a small neural network read words hidden purely in moving random dots? On any single still frame, foreground and background dots follow the same random distribution, so letters only exist through motion across frames.
+Can a small neural network read words hidden purely in moving random dots? On any single still frame, foreground and background dots share the same distribution, so the text exists only in temporal change across frames.
 
-![Eight frames of the first held-out clip, shown in a loop](results/motion.gif)
+![62-frame continuous animation of held-out clip 48 showing motion, freeze reveal, and reconstructions](results/motion.gif)
 
-**[Watch the 72-second showcase (silent MP4)](animation/motion-defined-text.mp4)** · [12-second reveal](results/motion-text.mp4) · [Detailed technical report](results/REPORT.md) · [Literature review](REFERENCES.md)
+**[Step-by-step code walkthrough (Clip 48: HJY)](WALKTHROUGH.md)** · **[Watch the 72-second showcase (silent MP4)](animation/motion-defined-text.mp4)** · [Detailed technical report](results/REPORT.md) · [Literature review](REFERENCES.md)
 
 ## Key findings
 
-- **A single frame carries zero letter signal.** The single-frame Static CNN learns only where words tend to appear (`0.262` IoU vs `0.279` spatial prior; `0.0%` OCR accuracy across all recognisers).
-- **Tiny temporal networks reconstruct masks from raw frames alone.** Without optical-flow preprocessing or pretraining, an `11,144`-parameter **3D CNN** reaches `0.767` mean mask IoU and an `11,324`-parameter **ConvLSTM** reaches `0.752` across 160 unseen strings. Both collapse when frames are shuffled or accelerated to unseen `4 px/frame` speeds (`0.174` / `0.168` IoU).
-- **Deterministic shift-and-subtract generalizes better and reads cleaner.** A zero-parameter classical decoder ([classical.py](classical.py)) matches temporal mask overlap (`0.756` IoU), retains signal at unseen `4 px/frame` speed (`0.482` IoU), and preserves sharper glyph boundaries—outperforming both neural models under every tested text recogniser.
-- **Mask overlap (`IoU`) is not readability (`OCR`).** On untouched disjoint known-font clips (`fresh_test`, `seed=4242`), Classical reconstruction paired with unprivileged font-aware **Template DP** reaches **90.0% exact-string accuracy** and **95.8% character accuracy** (`98.1%` / `99.4%` on ground truth).
+- **Single frames carry zero letter cue.** The single-frame Static CNN (`11,908` params) memorizes word placement (`0.262` IoU vs `0.279` prior) and scores `0.0%` OCR across all six recognisers.
+- **Tiny temporal networks reconstruct masks from raw frames alone.** Trained from scratch without optical flow, an `11,144`-parameter **3D CNN** reaches `0.767` mean mask IoU and an `11,324`-parameter **ConvLSTM** reaches `0.752` across 160 unseen strings—but both collapse when frames are shuffled (`0.197` / `0.201`) or accelerated to unseen `4 px/frame` speeds (`0.174` / `0.168`).
+- **Deterministic shift-and-subtract generalizes better and reads cleaner.** A zero-parameter classical baseline ([classical.py](classical.py)) matches mask overlap (`0.756` IoU), transfers to unseen `4 px/frame` speed (`0.482` IoU), and produces sharper glyph edges—outperforming both CNNs under every recogniser.
+- **Mask IoU is not readability.** On untouched disjoint known-font clips (`fresh_test`, `seed=4242`), Classical reconstruction paired with unprivileged font-aware **Template DP** (`0` learned params) reaches **90.0% exact-string accuracy** and **95.8% character accuracy** (`98.1%` / `99.4%` on clean ground truth).
 
 ## Reconstruction quality (Mask IoU)
 
-Each score averages foreground intersection over union (IoU) across `n = 160` paired held-out clips (`seed = 1701`).
+Mean foreground intersection over union (IoU) across `n = 160` paired held-out clips (`seed = 1701`). No single method wins everywhere: learned temporal models score higher on unseen serif fonts (`font`, `stix`), while Classical wins on unseen motion speeds (`3–4 px/frame`) and 2-frame latency (`0.635` IoU at `2` frames vs `3` for 3D CNN and `5` for ConvLSTM).
 
-| Decoder | Params trained | New strings | New dot placements | STIX font | Unseen `4 px/frame` speed | Shuffled frames |
+| Decoder | Params trained | New strings | New dot seeds | STIX font | Unseen `4 px/frame` | Shuffled frames |
 |---|---:|---:|---:|---:|---:|---:|
 | Static CNN (1 frame) | 11,908 | 0.262 | 0.263 | 0.207 | 0.262 | 0.263 |
-| 3D CNN | 11,144 | **0.767** | **0.767** | **0.655** | 0.174 | 0.197 |
+| 3D CNN (`VideoCNN`) | 11,144 | **0.767** | **0.767** | **0.655** | 0.174 | 0.197 |
 | CNN + ConvLSTM | 11,324 | 0.752 | 0.748 | 0.636 | 0.168 | 0.201 |
 | Classical shift-subtract | 0 | 0.756 | 0.757 | 0.613 | **0.482** | **0.348** |
 
-- **How quickly do masks emerge?** Crossing `0.60` IoU takes `2` frames classically (`0.635`), `3` frames for the 3D CNN (`0.620`), and `5` frames for the ConvLSTM (`0.661`).
-- **Control check:** Paired Static CNN scores with matched vs unrelated frames differed by `0.0000` (95% bootstrap CI `[-0.0008, +0.0008]`), confirming zero static spatial leakage.
+- **Static control:** Paired Static CNN scores with matched vs unrelated clips differed by `0.0000` (95% bootstrap CI `[-0.0008, +0.0008]`). Exact tables and intervals: [REPORT.md](results/REPORT.md#mean-intersection-over-union).
 
 ![Mask IoU generalization and frame-count curves](results/generalization_and_prefixes.png)
 
-## From reconstructed masks to readable text
+## From masks to strings (Mask IoU vs exact & character accuracy)
 
-We report three distinct metrics across six recognisers without dictionaries, language models, or per-sample test metadata:
+We report three distinct metrics across six recognisers with zero dictionaries, language models, or privileged test metadata:
+- **Mask IoU:** pixel overlap against the binary target mask (`0–1`).
+- **Exact-string accuracy:** percentage of `2–4` character strings recognized cleanly without any error.
+- **Character accuracy (`1 - CER`):** `1 - (total Levenshtein edits / total ground-truth chars)` (~15–25 pts higher than exact accuracy since one bad character fails a whole string).
 
-- **Mask IoU:** pixel overlap against the binary target mask (`0`–`1`).
-- **Exact-string accuracy:** percentage of clips where the entire `2–4` character string matches ground truth cleanly.
-- **Character accuracy (`1 - CER`):** corpus-level character precision (`1 - total edit distance / total ground-truth chars`). Because one mistyped character fails a full string, character accuracy sits ~15–25 points higher than exact-string accuracy.
-
-### Original (`seed=1701`) vs untouched fresh (`seed=4242`) held-out tests
-
-All `160` labels in `fresh_test` are disjoint from `orig_test`. General-purpose pretrained engines (`PARSeq`, `SVTRv2`, `EasyOCR`, `Tesseract`) are evaluated frozen without fine-tuning; our **Domain CTC** model (`394,725` trained params) and **Template DP** (`0` trained params, templates built solely from the two training fonts) use no unseen-font or test data.
+We keep original **`orig_test` (`seed=1701`, `n=160`)** and untouched disjoint **`fresh_test` (`seed=4242`, `n=160`)** separate, and distinguish **trained experiment parameters** (`CTCRecognizer` `394,725`) and **zero-parameter CV** (`Template DP`) from **frozen pretrained baselines** (`PARSeq` `23.83M`, `SVTRv2` `20.98M`):
 
 | Mask source | Test split | PARSeq NAR (`23.83M` frozen) | Domain CTC (`394,725` trained) | Template DP (`0` params, known fonts) |
 |---|---|---:|---:|---:|
@@ -53,32 +49,27 @@ All `160` labels in `fresh_test` are disjoint from `orig_test`. General-purpose 
 | Ground truth | `orig_test` | 91.2% / 97.1% | 92.5% / 97.6% | 98.1% / 99.4% |
 | Ground truth | `fresh_test` | 88.1% / 96.4% | 94.4% / 98.3% | 98.1% / 99.4% |
 
-*(Values are `exact-string accuracy / character accuracy`. See [REPORT.md](results/REPORT.md) for EasyOCR `41.2%` Classical / `76.2%` GT, Tesseract `37.5%` / `74.4%`, SVTRv2 `65.6%` / `91.9%`, confidence intervals, and full ablations.)*
+*(Values are `exact-string accuracy / character accuracy`. See [WALKTHROUGH.md](WALKTHROUGH.md#step-3--turning-reconstructed-masks-into-readable-text) for Clip 48 intermediates and [REPORT.md](results/REPORT.md#ocr-evaluation) for EasyOCR `41.2%` Classical / `76.2%` GT, Tesseract `37.5%` / `74.4%`, SVTRv2 `65.6%` / `91.9%`, CIs, and glyph audit details.)*
 
-**Why those numbers behave as they do:**
-1. **Why Classical beats CNNs on recognition:** Despite slightly lower mask IoU (`0.756` vs `0.767`), Classical shift-subtract avoids the fused character contours caused by learned `PixelShuffle` upsampling (`44.3%` fused contours on 3D CNN failures), reaching **90.0% exact / 95.8% char accuracy** on `fresh_test` with Template DP and leading all six recognisers.
-2. **Why `0/O` fooled general OCR on ground truth:** A `40,320`-pair glyph audit ([audit_glyphs.py](audit_glyphs.py)) confirmed zero identical pairs, but `DejaVuSansMono-Bold` `0` and `O` differ by only `2–6` native pixels at `14–20 px`—which bicubic resizing blends to `2.3%` pixel difference under `PARSeq`.
-3. **Unseen-font limitation of Template DP:** Because **Template DP** only stores templates for the two bold sans training fonts, exact accuracy drops sharply on unseen serif faces (`57.5%` DejaVu Serif / `38.8%` STIX General ground truth vs `91.2%` / `90.0%` for zero-shot `PARSeq NAR`). Generalization across arbitrary fonts requires a general-purpose STR model or unseen font templates.
+- **Why Classical + Template DP reaches `90.0%` / `95.8%` on `fresh_test`:** Classical avoids the fused contours introduced by learned `PixelShuffle` upsampling (`44.3%` fused contours on 3D CNN failures), while font-aware Template DP resolves small `DejaVuSansMono` `0/O` glyphs (`2–6 px` native difference at sizes `14–20 px`) that bicubic STR resizing blurs.
+- **Unseen-font limitation:** Template DP builds templates strictly from the two training fonts, so accuracy drops on unseen serif faces (`57.5%` DejaVu Serif / `38.8%` STIX General GT vs `91.2%` / `90.0%` for zero-shot `PARSeq NAR`).
 
 ![Recognition benchmark across six recognisers](results/recognition_benchmark.png)
 
-![Qualitative mask reconstructions and failure modes](results/qualitative_gallery.png)
+## Quick start (with included weights)
 
-## Quick start (using included checkpoints)
-
-Requires Python 3.12 and FFmpeg on `PATH` (for MP4 rendering). Core checkpoints (`static.pt`, `cnn3d.pt`, `convlstm.pt`, `ctc_recognizer.pt`) run directly on CPU:
+Core dependencies run on CPU (`requirements.txt`, plus FFmpeg on `PATH` if rendering `.mp4`):
 
 ```sh
 python -m pip install -r requirements.txt
-python -m unittest -v
-python evaluate.py --out results --samples 160
-python plot_figures.py
 python demo.py --out results
 ```
 
+Run `python -m unittest -v` for the 5 deterministic generator/model checks or `python evaluate.py --out results --samples 160` to rescore the supplied checkpoints. See [WALKTHROUGH.md](WALKTHROUGH.md) to trace Clip 48 (`HJY`) file-by-file.
+
 ## Full reproduction
 
-Install core dependencies for training, glyph auditing, Template DP, Domain CTC, figure plotting, and showcase rendering (`requirements.txt`). Optional external OCR/STR benchmarks (`evaluate_ocr.py`, `evaluate_str.py`) additionally require [requirements-ocr.txt](requirements-ocr.txt) and a Tesseract 5.x binary on `PATH`:
+Install core dependencies (`requirements.txt`) for training, glyph auditing, Template DP, Domain CTC, figure plotting, and animation rendering. Optional external OCR/STR evaluation (`evaluate_ocr.py`, `evaluate_str.py`) additionally requires [requirements-ocr.txt](requirements-ocr.txt) and Tesseract 5.x on `PATH`:
 
 ```sh
 python -m pip install -r requirements.txt
@@ -99,19 +90,18 @@ python animation/render.py
 
 | Component | Purpose |
 |---|---|
-| `stimulus.py`, `test_experiment.py` | Deterministic random-dot text generator (`SHA-256` split partition) and 5 integrity checks |
-| `models.py`, `classical.py`, `train.py` | Static CNN (`11,908`), 3D CNN (`11,144`), ConvLSTM (`11,324`), and classical shift-and-subtract decoder |
-| `evaluate.py`, `audit_glyphs.py` | Paired mask reconstruction evaluation and 40,320-pair glyph distinguishability audit |
-| `evaluate_ocr.py`, `evaluate_str.py` | Frozen external OCR (`Tesseract`, `EasyOCR`) and STR (`PARSeq` `23.83M`, `SVTRv2` `20.98M`) benchmarks |
-| `template_ocr.py`, `recognizer.py` | Training-font 1D Template DP (`0` params) and domain-adapted `CTCRecognizer` (`394,725` trained params) |
-| `plot_figures.py`, `demo.py` | Reproducible figure generation and 12-second reveal / poster asset scripts |
+| [WALKTHROUGH.md](WALKTHROUGH.md) | Code-linked step-by-step guide tracing held-out Clip 48 (`HJY`) end-to-end |
+| [stimulus.py](stimulus.py), [test_experiment.py](test_experiment.py) | Deterministic random-dot generator (`SHA-256` split partition) and 5 integrity checks |
+| [models.py](models.py), [classical.py](classical.py), [train.py](train.py) | Static CNN (`11,908`), 3D CNN (`11,144`), ConvLSTM (`11,324`), and classical decoder (`0`) |
+| [evaluate.py](evaluate.py), [audit_glyphs.py](audit_glyphs.py) | Paired mask evaluation and `40,320`-pair glyph distinguishability audit |
+| [evaluate_ocr.py](evaluate_ocr.py), [evaluate_str.py](evaluate_str.py) | Frozen external OCR (`Tesseract`, `EasyOCR`) and STR (`PARSeq` `23.83M`, `SVTRv2` `20.98M`) |
+| [template_ocr.py](template_ocr.py), [recognizer.py](recognizer.py) | Training-font 1D Template DP (`0` params) and domain-adapted `CTCRecognizer` (`394,725` trained params) |
+| [plot_figures.py](plot_figures.py), [demo.py](demo.py) | Reproducible PNG figures (`results/*.png`) and Clip 48 animated GIF / Clip 0 reveal MP4 |
 | [animation/](animation/README.md) | 10-scene storyboard (`scenes.py`), silent `1080×1350` MP4 renderer (`render.py`), bundled OFL fonts |
-| [results/](results/REPORT.md) | Saved `.pt` weights, `.json` / `.csv` metrics, diagnostic figures, and full [REPORT.md](results/REPORT.md) |
+| [results/](results/REPORT.md) | Checkpoints (`.pt`), metrics (`.json`/`.csv`), figures (`.png`), and full [REPORT.md](results/REPORT.md) |
 
-## Stimulus, scope, and license
+## Scope and license
 
-Each clip renders an 8-frame `80 × 32` binary dot stimulus where stationary glyphs move opposite the background at `1–2 px/frame` (and `3–4 px/frame` in speed holdouts). Because foreground and background use matching Bernoulli densities and 2×2 dot stamping, single frames carry zero static glyph cues. Training, validation, and test strings are strictly partitioned by `SHA-256(label)`.
+This single-seed CPU study tests stationary 2–4 character uppercase alphanumeric masks under integer translations; continuous subpixel velocities, natural backgrounds, and real video transfer remain open. Showcase animation and `results/motion.gif` use held-out Clip 48 (`HJY`); the 12-second `results/motion-text.mp4` reveal uses Clip 0 (`2P8N`). See [REFERENCES.md](REFERENCES.md) for attribution to *Ghost Font* (Eric Lu), *Time Blindness* (CVPR 2026), and *Object Segmentation from Common Fate* (NeurIPS 2024).
 
-This single-seed CPU run studies stationary 2–4 character uppercase alphanumeric masks under integer translations; continuous subpixel velocities, background clutter, and natural video transfer remain open. Showcase animation uses held-out clip 48 (`HJY`), while the 12-second reveal uses clip 0 (`2P8N`). See [REFERENCES.md](REFERENCES.md) for attribution to *Ghost Font* (Eric Lu), *Time Blindness* (CVPR 2026), and *Object Segmentation from Common Fate* (NeurIPS 2024).
-
-Code is released under the [MIT License](LICENSE); bundled fonts in `animation/fonts/` remain licensed under SIL OFL 1.1 ([OFL-Inter.txt](animation/fonts/OFL-Inter.txt), [OFL-IBMPlexMono.txt](animation/fonts/OFL-IBMPlexMono.txt)).
+Code is licensed under the [MIT License](LICENSE); bundled fonts in `animation/fonts/` remain under SIL OFL 1.1 ([OFL-Inter.txt](animation/fonts/OFL-Inter.txt), [OFL-IBMPlexMono.txt](animation/fonts/OFL-IBMPlexMono.txt)).

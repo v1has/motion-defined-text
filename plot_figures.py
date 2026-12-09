@@ -472,6 +472,145 @@ def plot_qualitative_gallery(metrics_data, str_data, out_dir):
     return out_path
 
 
+@torch.inference_mode()
+def plot_walkthrough_internals(metrics_data, out_dir):
+    seed = metrics_data["seed"]
+    clip, gt_mask, _ = sample(48, "test", seed)
+    models = load_models(out_dir)
+
+    # 1. Classical intermediates (matching classical.py)
+    t_len, h, w = clip.shape
+    a_seq, b_seq = clip[:-1], clip[1:]
+    now = b_seq[:, 1:h - 1, 4:w - 4]
+    cands = [(dy, dx) for dy in range(-1, 2) for dx in range(-4, 5)]
+    bg = min(cands, key=lambda v: float(np.mean(now != a_seq[:, 1 - v[0]:h - 1 - v[0], 4 - v[1]:w - 4 - v[1]])))
+
+    def residual(dy, dx):
+        y0, y1 = max(0, dy), min(h, h + dy)
+        x0, x1 = max(0, dx), min(w, w + dx)
+        dest, src = np.s_[y0:y1, x0:x1], np.s_[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+        diff = (b_seq[:, dest[0], dest[1]] != a_seq[:, src[0], src[1]]).mean(0)
+        total, count = np.zeros((2, h, w), np.float32)
+        for area in (dest, src):
+            total[area] += diff
+            count[area] += 1
+        return total / np.maximum(1, count)
+
+    res_bg = residual(*bg)
+    res_neg = residual(-bg[0], -bg[1])
+    ev = np.clip(res_bg - res_neg, 0.0, None)
+    cls_mask = classical(clip).astype(np.float32)
+
+    def norm01(arr):
+        lo, hi = float(arr.min()), float(arr.max())
+        if hi - lo < 1e-6:
+            return np.zeros_like(arr, dtype=np.float32)
+        return ((arr - lo) / (hi - lo)).astype(np.float32)
+
+    # 2. 3D CNN intermediates
+    x = torch.from_numpy(clip).float()[None]
+    m_3d, th_3d = models["cnn3d"]
+    v = x.unsqueeze(1) * 2.0 - 1.0
+    f1 = m_3d.features[1](m_3d.features[0](v))
+    f2 = m_3d.features[3](m_3d.features[2](f1)).mean(dim=2)
+    prob_3d = m_3d.decode(f2).squeeze(1)[0].sigmoid().numpy()
+    mask_3d = (prob_3d >= th_3d).astype(np.float32)
+    act_3d_l1 = norm01(f1.abs().mean(dim=(1, 2))[0].numpy())
+    act_3d_l2 = norm01(f2.abs().mean(dim=1)[0].numpy())
+
+    # 3. ConvLSTM intermediates
+    m_lstm, th_lstm = models["convlstm"]
+    enc = m_lstm.encode(x.reshape(-1, 1, h, w) * 2.0 - 1.0).unflatten(0, (1, t_len))
+    hid = enc.new_zeros(1, m_lstm.channels, h // 2, w // 2)
+    cell = torch.zeros_like(hid)
+    h_snaps = []
+    for frame in enc.unbind(1):
+        i_g, f_g, o_g, cand_g = m_lstm.gates(torch.cat((frame, hid), 1)).chunk(4, 1)
+        cell = f_g.sigmoid() * cell + i_g.sigmoid() * cand_g.tanh()
+        hid = o_g.sigmoid() * cell.tanh()
+        h_snaps.append(hid.abs().mean(dim=1)[0].numpy())
+    mask_lstm = (m_lstm.decode(hid).squeeze(1)[0].sigmoid().numpy() >= th_lstm).astype(np.float32)
+
+    def iou_score(mask):
+        m_b, g_b = mask > 0.5, gt_mask > 0.5
+        return float((m_b & g_b).sum() / max(1, (m_b | g_b).sum()))
+
+    rows = [
+        (
+            "Classical\nshift-subtract\n(0 params)",
+            [
+                ("Frame 8 input", (clip[-1] > 0.5).astype(np.float32), "Raw still (zero cues)"),
+                (f"residual(+bg)", norm01(res_bg), f"bg = ({bg[0]:+d}, {bg[1]:+d}) px/fr"),
+                ("residual(-bg)", norm01(res_neg), "Opposite-shift baseline"),
+                ("evidence map", norm01(ev), "r(+bg) - r(-bg)"),
+                ("Output mask", cls_mask, f">0.03 · IoU {iou_score(cls_mask):.3f}"),
+            ],
+        ),
+        (
+            "3D CNN\nVideoCNN\n(11,144 params)",
+            [
+                ("8-frame volume", (clip[-1] > 0.5).astype(np.float32), "Shape (8, 32, 80)"),
+                ("Conv3d (2x5x5)", act_3d_l1, "20 ch mean |act|"),
+                ("Conv3d (2x3x3)", act_3d_l2, "Pooled 16x40 map"),
+                ("Decoder prob", prob_3d.astype(np.float32), "PixelShuffle sigmoid"),
+                ("Output mask", mask_3d, f">= {th_3d:.2f} · IoU {iou_score(mask_3d):.3f}"),
+            ],
+        ),
+        (
+            "CNN + ConvLSTM\nRecurrentCNN\n(11,324 params)",
+            [
+                ("Encode t=1..8", (clip[-1] > 0.5).astype(np.float32), "Conv2d 12 ch/frame"),
+                ("Hidden state h2", norm01(h_snaps[1]), "After 2 frames (16x40)"),
+                ("Hidden state h5", norm01(h_snaps[4]), "After 5 frames (16x40)"),
+                ("Final hidden h8", norm01(h_snaps[7]), "After 8 frames (16x40)"),
+                ("Output mask", mask_lstm, f">= {th_lstm:.2f} · IoU {iou_score(mask_lstm):.3f}"),
+            ],
+        ),
+    ]
+
+    fig, axes = plt.subplots(len(rows), 5, figsize=(13.2, 5.8))
+    fig.subplots_adjust(left=0.14, right=0.985, top=0.84, bottom=0.06, hspace=0.52, wspace=0.12)
+
+    for r_idx, (row_label, tiles) in enumerate(rows):
+        for c_idx, (title, arr, cap) in enumerate(tiles):
+            ax = axes[r_idx, c_idx]
+            img = arr if (r_idx >= 0 and c_idx == 0) else 1.0 - arr
+            ax.imshow(img, cmap="gray", vmin=0.0, vmax=1.0, interpolation="nearest", aspect="auto")
+            ax.set_xticks([])
+            ax.set_yticks([])
+            for spine in ax.spines.values():
+                spine.set_edgecolor("#A85C10" if c_idx == 3 and r_idx == 0 else FRAME_BORDER)
+                spine.set_linewidth(1.2 if c_idx == 3 and r_idx == 0 else 0.8)
+            ax.set_title(title, fontsize=9.0, fontweight="bold", pad=5, color=INK)
+            ax.set_xlabel(cap, fontsize=7.6, color=MUTED, labelpad=3)
+            if c_idx == 0:
+                ax.set_ylabel(
+                    row_label,
+                    rotation=0,
+                    ha="right",
+                    va="center",
+                    labelpad=10,
+                    fontsize=8.8,
+                    fontweight="bold",
+                    color=INK,
+                )
+
+    fig.suptitle(
+        "Inside Each Temporal Decoder on Held-Out Clip 48 (HJY)",
+        x=0.14,
+        y=0.955,
+        ha="left",
+        va="top",
+        fontsize=13.0,
+        fontweight="bold",
+    )
+
+    out_path = out_dir / "walkthrough_internals.png"
+    fig.savefig(out_path, dpi=200)
+    plt.close(fig)
+    return out_path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("results"))
@@ -488,7 +627,8 @@ def main():
     p1 = plot_generalization_and_prefixes(metrics_data, out_dir)
     p2 = plot_recognition_benchmark(metrics_data, ocr_data, str_data, tmpl_data, ctc_data, out_dir)
     p3 = plot_qualitative_gallery(metrics_data, str_data, out_dir)
-    print(f"Generated: {p1}, {p2}, {p3}")
+    p4 = plot_walkthrough_internals(metrics_data, out_dir)
+    print(f"Generated: {p1}, {p2}, {p3}, {p4}")
 
 
 if __name__ == "__main__":

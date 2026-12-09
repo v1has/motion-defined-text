@@ -3,7 +3,5 @@ __pycache__/
 .pytest_cache/
 runs/
 *.pyc
-animation/preview.mp4
-*.partial.mp4
 .DS_Store
 Thumbs.db

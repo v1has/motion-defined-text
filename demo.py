@@ -3,7 +3,6 @@ import argparse
 import csv
 import json
 from pathlib import Path
-import subprocess
 
 import matplotlib
 matplotlib.use("Agg")
@@ -174,7 +173,7 @@ def save_clip48_gif(out, seed, models):
 
 
 @torch.inference_mode()
-def render(out, ffmpeg):
+def render(out):
     config = json.loads((out/"config.json").read_text())
     torch.set_num_threads(config["threads"])
     video, target, meta = sample(0, "test", config["seed"])
@@ -214,28 +213,12 @@ def render(out, ffmpeg):
 
     scene(2, 0).save(out/"demo-poster.png")
     save_clip48_gif(out, config["seed"], loaded_models)
-    command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
-               "-s", "960x960", "-r", "20", "-i", "-", "-an", "-c:v", "libx264", "-crf", "16",
-               "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out/"motion-text.mp4")]
-    # Freeze for two seconds, play for four, then hold the comparison for six.
-    with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
-        cache = {}
-        for i in range(240):
-            stage = 0 if i < 40 else (1 if i < 120 else 2)
-            t = 0 if stage == 0 else ((i-40)//2) % 8
-            if (stage, t) not in cache:
-                cache[stage, t] = scene(stage, t).tobytes()
-            encoder.stdin.write(cache[stage, t])
-        encoder.stdin.close()
-        if encoder.wait():
-            raise RuntimeError("FFmpeg could not encode the demonstration")
     curves(out)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("results"))
-    parser.add_argument("--ffmpeg", default="ffmpeg")
     args = parser.parse_args()
-    render(args.out, args.ffmpeg)
+    render(args.out)
     stimulus_sheet(args.out, json.loads((args.out/"config.json").read_text())["seed"])

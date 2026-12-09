@@ -82,7 +82,7 @@ Full tables, confidence intervals, parameter counts (trained vs frozen pretraine
 
 ## Step 5 · Shortest Demo Command With Existing Weights
 
-To verify the data invariants and regenerate the demo assets (`results/motion.gif`, `results/clip48-reveal.png`, `results/demo-poster.png`, `results/motion-text.mp4`, `results/curves.png`, `results/stimulus-check.png`) directly from the included weights in `results/` on CPU:
+To verify the data invariants and regenerate the demo assets (`results/motion.gif`, `results/clip48-reveal.png`, `results/demo-poster.png`, `results/curves.png`, `results/stimulus-check.png`) directly from the included weights in `results/` on CPU:
 
 ```sh
 python -m pip install -r requirements.txt
@@ -90,4 +90,4 @@ python demo.py --out results
 ```
 
 - **Input:** Included checkpoints (`results/static.pt`, `results/cnn3d.pt`, `results/convlstm.pt`) and deterministic clip samples from `stimulus.py`.
-- **Output:** Renders [`demo.py#L177`](demo.py#L177) artifacts into `results/` in ~1 minute without retraining any network. To run the 160-clip mask evaluation directly from those checkpoints, run `python evaluate.py --out results --samples 160`; see [Full reproduction](README.md#full-reproduction) for end-to-end training and optional external OCR/STR benchmarks.
+- **Output:** Renders [`render`](demo.py#L175) artifacts into `results/` directly without FFmpeg or retraining. To run the 160-clip mask evaluation directly from those checkpoints, run `python evaluate.py --out results --samples 160`; see [Full reproduction](README.md#full-reproduction) for end-to-end training and optional external OCR/STR benchmarks.

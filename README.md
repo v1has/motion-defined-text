@@ -2,7 +2,9 @@
 
 Can a small neural network read words hidden purely in moving random dots? On any single still frame, foreground and background dots share the same distribution, so the text exists only in temporal change across frames.
 
-![62-frame continuous animation of held-out clip 48 showing motion, freeze reveal, and reconstructions](results/motion.gif)
+![60-frame moving random-dot stimulus on held-out Clip 48, pausing on a single still](results/motion.gif)
+
+![Clip 48 model mask reconstructions (Static CNN, ConvLSTM, 3D CNN, Classical) and PARSeq OCR output](results/clip48-reveal.png)
 
 **[Step-by-step code walkthrough (Clip 48: HJY)](WALKTHROUGH.md)** · **[Watch the 72-second showcase (silent MP4)](animation/motion-defined-text.mp4)** · [Detailed technical report](results/REPORT.md) · [Literature review](REFERENCES.md)
 

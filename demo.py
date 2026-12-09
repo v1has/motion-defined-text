@@ -135,10 +135,19 @@ def save_clip48_gif(out, seed, models):
         draw.text((40, 344), foot, font=f_small, fill=fg_grey)
         frames.append(page.quantize(colors=16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
 
-    # Phase 3: Reveal frame with all 4 decoders + ground truth + OCR
+    frames[0].save(
+        out / "motion.gif",
+        save_all=True,
+        append_images=frames[1:],
+        duration=[65] * 60 + [1600],
+        loop=0,
+        optimize=True,
+    )
+
+    # Standalone results illustration for Clip 48: all 4 decoders + ground truth + OCR
     rev = Image.new("RGB", (720, 380), bg_paper)
     draw = ImageDraw.Draw(rev)
-    draw.text((40, 14), "MOTION-DEFINED TEXT · HELD-OUT CLIP 48", font=f_kicker, fill=fg_amber)
+    draw.text((40, 14), "HELD-OUT CLIP 48 · MODEL OUTPUTS & OCR", font=f_kicker, fill=fg_amber)
     draw.text((40, 34), "Recovered from motion across 8 frames", font=f_title, fill=fg_ink)
 
     order = [("static", "Static CNN"), ("convlstm", "ConvLSTM"), ("cnn3d", "3D CNN"), ("classical", "Classical")]
@@ -161,16 +170,7 @@ def save_clip48_gif(out, seed, models):
               font=f_small, fill=fg_grey)
     draw.text((40, 344), "Template DP reaches 90.0% exact on fresh known-font clips · see WALKTHROUGH.md",
               font=f_small, fill=fg_grey)
-    frames.append(rev.quantize(colors=16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
-
-    frames[0].save(
-        out / "motion.gif",
-        save_all=True,
-        append_images=frames[1:],
-        duration=[65] * 60 + [1600, 2800],
-        loop=0,
-        optimize=True,
-    )
+    rev.save(out / "clip48-reveal.png")
 
 
 @torch.inference_mode()

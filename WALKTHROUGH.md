@@ -13,7 +13,9 @@ This walkthrough traces one real held-out test sample—**Clip 48** (`HJY`, `spl
   - Clip 48 Static CNN mask IoU: **`0.302`** (`0/3` recognition across engines: `L` on EasyOCR, `2EN0` on PARSeq, `IBB8` on Template DP).
   - 160-clip Static CNN mean IoU: **`0.262`** vs **`0.279`** training-set location prior (`0.0%` exact OCR across all six recognisers).
 
-![62-frame continuous animation of held-out clip 48 showing motion, freeze reveal, and reconstructions](results/motion.gif)
+![60-frame moving random-dot stimulus on held-out Clip 48, pausing on a single still](results/motion.gif)
+
+![Clip 48 model mask reconstructions (Static CNN, ConvLSTM, 3D CNN, Classical) and PARSeq OCR output](results/clip48-reveal.png)
 
 ---
 
@@ -80,7 +82,7 @@ Full tables, confidence intervals, parameter counts (trained vs frozen pretraine
 
 ## Step 5 · Shortest Demo Command With Existing Weights
 
-To verify the data invariants and regenerate the demo assets (`results/motion.gif`, `results/demo-poster.png`, `results/motion-text.mp4`, `results/curves.png`, `results/stimulus-check.png`) directly from the included weights in `results/` on CPU:
+To verify the data invariants and regenerate the demo assets (`results/motion.gif`, `results/clip48-reveal.png`, `results/demo-poster.png`, `results/motion-text.mp4`, `results/curves.png`, `results/stimulus-check.png`) directly from the included weights in `results/` on CPU:
 
 ```sh
 python -m pip install -r requirements.txt

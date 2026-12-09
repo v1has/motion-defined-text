@@ -611,6 +611,281 @@ def plot_walkthrough_internals(metrics_data, out_dir):
     return out_path
 
 
+@torch.inference_mode()
+def plot_readme_strips(metrics_data, str_data, out_dir):
+    from matplotlib.patches import FancyBboxPatch, Rectangle
+
+    seed = metrics_data["seed"]
+    models = load_models(out_dir)
+    sel_p = str_data["selected_parseq"]
+
+    parseq_preds = {}
+    with (out_dir / "str_predictions.csv").open(newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["engine"] == sel_p["engine"] and r["pipeline"] == sel_p["pipeline"]:
+                parseq_preds[(r["condition"], r["input"], int(r["index"]), r["source"])] = r["pred_text"]
+
+    ious = {}
+    with (out_dir / "clips.csv").open(newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            ious[(r["condition"], r["input"], int(r["index"]), r["model"])] = float(r["iou"])
+
+    clip48, gt48, _ = sample(48, "test", seed)
+    x48 = torch.from_numpy(clip48).float()[None]
+    preds48 = {k: (m(x48).sigmoid()[0] >= th).numpy() for k, (m, th) in models.items()}
+    preds48["classical"] = classical(clip48)
+
+    # Shuffled Clip 48
+    start48 = 48 // 8 * 8
+    rng48 = np.random.default_rng([seed, start48, 42])
+    order48 = [rng48.permutation(8) for _ in range(48 - start48 + 1)][-1]
+    clip48_shuf = clip48[order48]
+    x48_shuf = torch.from_numpy(clip48_shuf).float()[None]
+    shuf48 = {k: (m(x48_shuf).sigmoid()[0] >= th).numpy() for k, (m, th) in models.items()}
+    shuf48["classical"] = classical(clip48_shuf)
+
+    # Speed4 Clip 48
+    clip48_spd, _, _ = sample(48, "test", seed, condition="speed4")
+    x48_spd = torch.from_numpy(clip48_spd).float()[None]
+    spd48 = {k: (m(x48_spd).sigmoid()[0] >= th).numpy() for k, (m, th) in models.items()}
+    spd48["classical"] = classical(clip48_spd)
+
+    # Classical intermediates on Clip 48
+    t_len, h_img, w_img = clip48.shape
+    a_s, b_s = clip48[:-1], clip48[1:]
+    now = b_s[:, 1:h_img - 1, 4:w_img - 4]
+    cands = [(dy, dx) for dy in range(-1, 2) for dx in range(-4, 5)]
+    bg = min(cands, key=lambda v: float(np.mean(now != a_s[:, 1 - v[0]:h_img - 1 - v[0], 4 - v[1]:w_img - 4 - v[1]])))
+
+    def residual(dy, dx):
+        y0, y1 = max(0, dy), min(h_img, h_img + dy)
+        x0, x1 = max(0, dx), min(w_img, w_img + dx)
+        dest, src = np.s_[y0:y1, x0:x1], np.s_[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+        diff = (b_s[:, dest[0], dest[1]] != a_s[:, src[0], src[1]]).mean(0)
+        total, count = np.zeros((2, h_img, w_img), np.float32)
+        for area in (dest, src):
+            total[area] += diff
+            count[area] += 1
+        return total / np.maximum(1, count)
+
+    res_bg = residual(*bg)
+    res_neg = residual(-bg[0], -bg[1])
+    ev = np.clip(res_bg - res_neg, 0.0, None)
+    norm_r = max(1e-6, float(max(res_bg.max(), res_neg.max())))
+    res_bg_n = np.clip(res_bg / norm_r, 0.0, 1.0)
+    res_neg_n = np.clip(res_neg / norm_r, 0.0, 1.0)
+    ev_n = np.clip(ev / max(1e-6, float(ev.max())), 0.0, 1.0)
+
+    def new_canvas(w_px, h_px):
+        fig = plt.figure(figsize=(w_px / 100.0, h_px / 100.0), facecolor=PAPER)
+        ax = fig.add_axes([0, 0, 1, 1], facecolor=PAPER)
+        ax.set_xlim(0, w_px)
+        ax.set_ylim(h_px, 0)
+        ax.axis("off")
+        return fig, ax
+
+    def draw_tile(ax, arr, x, y, w, h, invert=True, border_col=FRAME_BORDER, lw=0.9, ink_col=INK):
+        data = (1.0 - arr) if invert else arr
+        # Colorize [0, 1] float from PAPER to ink_col
+        p_rgb = np.array([250 / 255, 249 / 255, 245 / 255], dtype=np.float32)
+        if ink_col == INK:
+            i_rgb = np.array([24 / 255, 23 / 255, 20 / 255], dtype=np.float32)
+        elif ink_col == "#A85C10":
+            i_rgb = np.array([168 / 255, 92 / 255, 16 / 255], dtype=np.float32)
+        else:
+            i_rgb = np.array([98 / 255, 93 / 255, 83 / 255], dtype=np.float32)
+        rgb = i_rgb + (p_rgb - i_rgb) * np.clip(data[..., None], 0.0, 1.0)
+        ax.imshow(rgb, extent=[x, x + w, y + h, y], interpolation="nearest", aspect="auto", zorder=2)
+        ax.add_patch(Rectangle((x, y), w, h, fill=False, edgecolor=border_col, linewidth=lw, zorder=3))
+
+    def draw_arrow(ax, x0, y0, x1, y1, color=MUTED, lw=1.5):
+        ax.annotate(
+            "",
+            xy=(x1, y1),
+            xytext=(x0, y0),
+            arrowprops={"arrowstyle": "-|>,head_length=0.45,head_width=0.28", "color": color, "lw": lw},
+            zorder=4,
+        )
+
+    out_paths = []
+
+    # 1. fig_static_control.png
+    fig, ax = new_canvas(960, 150)
+    draw_tile(ax, (clip48[-1] > 0.5).astype(np.float32), 20, 42, 200, 80, invert=False)
+    ax.text(20, 26, "Frame 8", fontsize=9.5, fontweight="bold", color=INK)
+    draw_arrow(ax, 230, 82, 282, 82, MUTED)
+    ax.add_patch(FancyBboxPatch((290, 46), 116, 72, boxstyle="round,pad=0,rounding_size=4",
+                                facecolor=PAPER, edgecolor=FRAME_BORDER, linewidth=1.1, zorder=2))
+    ax.text(348, 82, "Static\n2D CNN", ha="center", va="center", fontsize=9.5, fontweight="bold", color=INK)
+    draw_arrow(ax, 414, 82, 466, 82, "#A85C10")
+    draw_tile(ax, preds48["static"].astype(np.float32), 474, 42, 200, 80)
+    ax.text(474, 26, f"Predicted mask (IoU {ious[('standard','ordered8',48,'static')]:.2f})",
+            fontsize=9.5, fontweight="bold", color="#A85C10")
+    ax.plot([698, 698], [22, 130], color=RULE, linewidth=1.0)
+    draw_tile(ax, gt48.astype(np.float32), 722, 42, 200, 80, ink_col=MUTED)
+    ax.text(722, 26, "Ground truth (HJY)", fontsize=9.5, fontweight="bold", color=MUTED)
+    p = out_dir / "fig_static_control.png"
+    fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
+
+    # 2. fig_convlstm.png
+    fig, ax = new_canvas(960, 210)
+    xs_f = [20 + i * 72 for i in range(8)]
+    for i, xf in enumerate(xs_f):
+        draw_tile(ax, (clip48[i] > 0.5).astype(np.float32), xf, 24, 60, 24, invert=False, lw=0.7)
+        ax.text(xf + 30, 15, f"{i + 1:02}", ha="center", va="center", fontsize=7.8, color=MUTED)
+        xc = xf + 30
+        ax.plot([xc, xc], [48, 68], color="#A85C10", linewidth=1.0, zorder=1)
+        ax.plot([xc, xc], [98, 126], color="#A85C10", linewidth=1.0, zorder=1)
+        ax.add_patch(Rectangle((xc - 22, 126), 44, 28, facecolor=PAPER, edgecolor="#A85C10", linewidth=1.1, zorder=2))
+        ax.text(xc, 140, f"h{i + 1}", ha="center", va="center", fontsize=8.5, fontweight="bold", color="#A85C10")
+        if i < 7:
+            draw_arrow(ax, xc + 22, 140, xs_f[i + 1] + 30 - 22, 140, "#A85C10", lw=1.2)
+    ax.add_patch(Rectangle((20, 68), 564, 30, facecolor=PAPER, edgecolor=FRAME_BORDER, linewidth=1.1, zorder=3))
+    ax.text(302, 83, "Shared Conv2d spatial encoder", ha="center", va="center", fontsize=9.2, color=INK)
+    draw_arrow(ax, 576, 140, 718, 110, "#A85C10", lw=1.5)
+    ax.text(648, 108, "Decode h8", ha="center", va="center", fontsize=8.5, fontweight="bold", color="#A85C10")
+    draw_tile(ax, preds48["convlstm"].astype(np.float32), 728, 66, 210, 84)
+    ax.text(728, 52, f"ConvLSTM output (IoU {ious[('standard','ordered8',48,'convlstm')]:.2f})",
+            fontsize=9.5, fontweight="bold", color="#A85C10")
+    p = out_dir / "fig_convlstm.png"
+    fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
+
+    # 3. fig_cnn3d.png
+    fig, ax = new_canvas(960, 210)
+    tw, th = 210, 84
+    bx, by, dx_s, dy_s = 22, 26, 24, 9
+    for i in range(8):
+        fx, fy = bx + i * dx_s, by + i * dy_s
+        act = 4 <= i <= 6
+        draw_tile(ax, (clip48[i] > 0.5).astype(np.float32), fx, fy, tw, th, invert=False,
+                  border_col="#A85C10" if act else FRAME_BORDER, lw=1.3 if act else 0.7)
+    # 3D convolution prism spanning frames 4..6
+    kx0, ky0 = bx + 4 * dx_s + 78, by + 4 * dy_s + 22
+    kx1, ky1 = bx + 6 * dx_s + 78, by + 6 * dy_s + 22
+    kw, kh = 60, 28
+    ax.add_patch(Rectangle((kx0, ky0), kw, kh, fill=False, edgecolor="#A85C10", linewidth=1.4, zorder=4))
+    for cx, cy in ((kx0, ky0), (kx0 + kw, ky0), (kx0, ky0 + kh), (kx0 + kw, ky0 + kh)):
+        ax.plot([cx, cx + (kx1 - kx0)], [cy, cy + (ky1 - ky0)], color="#A85C10", linewidth=1.2, zorder=4)
+    ax.add_patch(Rectangle((kx1, ky1), kw, kh, fill=False, edgecolor="#A85C10", linewidth=2.0, zorder=5))
+    ax.text(22, 194, "Frames 01–08 stacked (8×32×80 volume)", fontsize=8.6, color=MUTED)
+    draw_arrow(ax, 412, 108, 464, 108, MUTED)
+    ax.add_patch(FancyBboxPatch((472, 68), 182, 80, boxstyle="round,pad=0,rounding_size=4",
+                                facecolor=PAPER, edgecolor=FRAME_BORDER, linewidth=1.1, zorder=2))
+    ax.text(563, 108, "Conv3d (2×5×5)\n→ Conv3d (2×3×3)\n→ Mean pool",
+            ha="center", va="center", fontsize=8.8, fontweight="bold", color=INK)
+    draw_arrow(ax, 662, 108, 718, 108, "#A85C10")
+    draw_tile(ax, preds48["cnn3d"].astype(np.float32), 728, 66, 210, 84)
+    ax.text(728, 52, f"3D CNN output (IoU {ious[('standard','ordered8',48,'cnn3d')]:.2f})",
+            fontsize=9.5, fontweight="bold", color="#0F766E")
+    p = out_dir / "fig_cnn3d.png"
+    fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
+
+    # 4. fig_classical.png
+    fig, ax = new_canvas(960, 155)
+    draw_tile(ax, res_bg_n, 20, 44, 190, 76)
+    ax.text(20, 28, f"residual(+bg) · bg=({bg[0]:+d},{bg[1]:+d})", fontsize=9.0, fontweight="bold", color=INK)
+    ax.text(229, 82, "−", ha="center", va="center", fontsize=16, fontweight="bold", color=INK)
+    draw_tile(ax, res_neg_n, 248, 44, 190, 76)
+    ax.text(248, 28, "residual(−bg)", fontsize=9.0, fontweight="bold", color=INK)
+    ax.text(457, 82, "=", ha="center", va="center", fontsize=16, fontweight="bold", color="#A85C10")
+    draw_tile(ax, ev_n, 476, 44, 190, 76, border_col="#A85C10", lw=1.2, ink_col="#A85C10")
+    ax.text(476, 28, "evidence = r(+bg) − r(−bg)", fontsize=9.0, fontweight="bold", color="#A85C10")
+    draw_arrow(ax, 676, 82, 740, 82, "#A85C10")
+    ax.text(708, 68, "> 0.03", ha="center", va="center", fontsize=8.0, color=MUTED)
+    draw_tile(ax, preds48["classical"].astype(np.float32), 748, 44, 190, 76)
+    ax.text(748, 28, f"Classical (IoU {ious[('standard','ordered8',48,'classical')]:.2f})",
+            fontsize=9.0, fontweight="bold", color="#2B4C7E")
+    p = out_dir / "fig_classical.png"
+    fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
+
+    # 5. fig_four_way.png
+    fig, ax = new_canvas(960, 138)
+    cards = [
+        ("Static CNN", "static", preds48["static"], MUTED, INK),
+        ("ConvLSTM", "convlstm", preds48["convlstm"], "#A85C10", INK),
+        ("3D CNN", "cnn3d", preds48["cnn3d"], "#0F766E", INK),
+        ("Classical", "classical", preds48["classical"], "#2B4C7E", INK),
+        ("Ground truth", "ground_truth", gt48, MUTED, MUTED),
+    ]
+    for i, (title, key, arr, col, ink_c) in enumerate(cards):
+        x0 = 20 + i * 188
+        draw_tile(ax, arr.astype(np.float32), x0, 52, 168, 67, ink_col=ink_c)
+        ax.text(x0, 22, title, fontsize=9.5, fontweight="bold", color=INK)
+        sub = "Truth (HJY)" if key == "ground_truth" else f"IoU {ious[('standard','ordered8',48,key)]:.2f}"
+        ax.text(x0, 40, sub, fontsize=8.8, fontweight="bold", color=col)
+    p = out_dir / "fig_four_way.png"
+    fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
+
+    # 6. fig_shuffled.png
+    fig, ax = new_canvas(960, 275)
+    ax.text(20, 20, "Decoder (Clip 48)", fontsize=9.5, fontweight="bold", color=INK)
+    ax.text(360, 20, "Ordered 8 frames", fontsize=9.5, fontweight="bold", color=INK)
+    ax.text(650, 20, "Shuffled 8 frames", fontsize=9.5, fontweight="bold", color="#A85C10")
+    rows_shuf = [("3D CNN", "cnn3d", "#0F766E"), ("ConvLSTM", "convlstm", "#A85C10"), ("Classical", "classical", "#2B4C7E")]
+    for i, (name, k, col) in enumerate(rows_shuf):
+        ry = 40 + i * 76
+        ax.plot([20, 938], [ry - 6, ry - 6], color=RULE, linewidth=0.8)
+        ax.text(20, ry + 26, name, fontsize=10.0, fontweight="bold", color=INK)
+        o_v = ious[("standard", "ordered8", 48, k)]
+        s_v = ious[("standard", "shuffled", 48, k)]
+        ax.text(20, ry + 50, f"IoU {o_v:.2f} → {s_v:.2f}", fontsize=9.0, fontweight="bold", color=col)
+        draw_tile(ax, preds48[k].astype(np.float32), 360, ry + 2, 165, 66)
+        draw_tile(ax, shuf48[k].astype(np.float32), 650, ry + 2, 165, 66)
+    p = out_dir / "fig_shuffled.png"
+    fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
+
+    # 7. fig_speed4.png
+    fig, ax = new_canvas(960, 140)
+    spd_cards = [
+        ("3D CNN", "cnn3d", spd48["cnn3d"], MUTED, INK),
+        ("ConvLSTM", "convlstm", spd48["convlstm"], MUTED, INK),
+        ("Classical", "classical", spd48["classical"], "#A85C10", INK),
+        ("Ground truth", "ground_truth", gt48, MUTED, MUTED),
+    ]
+    for i, (title, key, arr, col, ink_c) in enumerate(spd_cards):
+        x0 = 20 + i * 234
+        draw_tile(ax, arr.astype(np.float32), x0, 52, 210, 84, ink_col=ink_c)
+        ax.text(x0, 22, title, fontsize=9.5, fontweight="bold", color=INK)
+        sub = "Truth (HJY)" if key == "ground_truth" else f"IoU {ious[('speed4','ordered8',48,key)]:.2f}"
+        ax.text(x0, 40, sub, fontsize=8.8, fontweight="bold", color=col)
+    p = out_dir / "fig_speed4.png"
+    fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
+
+    # 8. fig_ocr_contrast.png
+    clip6, _, meta6 = sample(6, "test", seed)
+    x6 = torch.from_numpy(clip6).float()[None]
+    m6_3d = (models["cnn3d"][0](x6).sigmoid()[0] >= models["cnn3d"][1]).numpy()
+    m6_cls = classical(clip6)
+    fig, ax = new_canvas(960, 170)
+    # Left: Clip 48 clean match
+    ax.text(20, 22, "Clip 48 (truth: HJY)", fontsize=9.5, fontweight="bold", color=INK)
+    draw_tile(ax, preds48["cnn3d"].astype(np.float32), 20, 54, 185, 74)
+    ax.text(20, 146, f"3D CNN · IoU {ious[('standard','ordered8',48,'cnn3d')]:.2f}", fontsize=8.4, color=MUTED)
+    draw_arrow(ax, 215, 91, 272, 91, "#0F766E")
+    ax.text(244, 77, "PARSeq", ha="center", fontsize=8.0, color=MUTED)
+    p48 = parseq_preds.get(("standard", "ordered8", 48, "cnn3d"), "HJY")
+    ax.text(286, 94, f"\"{p48}\"", fontsize=20, fontweight="bold", color="#0F766E", va="center")
+
+    ax.plot([446, 446], [18, 152], color=RULE, linewidth=1.1)
+
+    # Right: Clip 6 fused CNN vs crisp Classical
+    lbl6 = meta6["label"]
+    ax.text(476, 22, f"Clip 6 (truth: {lbl6}) — fused vs sharp strokes", fontsize=9.5, fontweight="bold", color=INK)
+    draw_tile(ax, m6_3d.astype(np.float32), 476, 42, 130, 52)
+    ax.text(618, 68, f"3D CNN ({ious[('standard','ordered8',6,'cnn3d')]:.2f}) →", fontsize=8.6, color=MUTED, va="center")
+    p6_3d = parseq_preds.get(("standard", "ordered8", 6, "cnn3d"), "?")
+    ax.text(786, 68, f"\"{p6_3d}\" (mismatch)", fontsize=10.5, fontweight="bold", color="#A85C10", va="center")
+
+    draw_tile(ax, m6_cls.astype(np.float32), 476, 104, 130, 52)
+    ax.text(618, 130, f"Classical ({ious[('standard','ordered8',6,'classical')]:.2f}) →", fontsize=8.6, color=MUTED, va="center")
+    p6_cls = parseq_preds.get(("standard", "ordered8", 6, "classical"), "?")
+    ax.text(786, 130, f"\"{p6_cls}\" (exact)", fontsize=10.5, fontweight="bold", color="#0F766E", va="center")
+    p = out_dir / "fig_ocr_contrast.png"
+    fig.savefig(p, dpi=200); plt.close(fig); out_paths.append(p)
+
+    return out_paths
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("results"))
@@ -628,7 +903,8 @@ def main():
     p2 = plot_recognition_benchmark(metrics_data, ocr_data, str_data, tmpl_data, ctc_data, out_dir)
     p3 = plot_qualitative_gallery(metrics_data, str_data, out_dir)
     p4 = plot_walkthrough_internals(metrics_data, out_dir)
-    print(f"Generated: {p1}, {p2}, {p3}, {p4}")
+    strips = plot_readme_strips(metrics_data, str_data, out_dir)
+    print(f"Generated: {p1}, {p2}, {p3}, {p4}, plus {len(strips)} strips")
 
 
 if __name__ == "__main__":

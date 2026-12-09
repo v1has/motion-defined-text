@@ -79,97 +79,57 @@ def gif_font(size, bold=False, mono=False):
     return ImageFont.truetype(str(FONT_DIR / name), size)
 
 
-def save_clip48_gif(out, seed, models):
-    clip64, target48, meta48 = sample(48, "test", seed, preroll=56)
-    video8 = clip64[-8:]
-    x48 = torch.from_numpy(video8).float()[None]
-    preds48 = {k: (model(x48).sigmoid()[0] >= level).numpy() for k, (model, level) in models.items()}
-    preds48["classical"] = classical(video8)
-    scores48 = {k: float(overlap(torch.from_numpy(p), torch.from_numpy(target48))[0]) for k, p in preds48.items()}
-
-    ocr_pred = meta48["label"]
-    str_csv = out / "str_predictions.csv"
-    if str_csv.exists():
-        with str_csv.open(newline="", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                if (int(r["index"]) == 48 and r["condition"] == "standard" and r["input"] == "ordered8"
-                        and r["source"] == "cnn3d" and r["engine"] == "parseq_nar_raw"):
-                    ocr_pred = r["pred_text"]
-                    break
-
+def save_stimulus_gifs(out, seed):
     from PIL import ImageOps
-    bg_paper = "#F5F2E9"
+    bg_paper = "#FAF9F5"
     fg_ink = "#181714"
-    fg_grey = "#625D53"
     fg_amber = "#A85C10"
     border = "#D0C9BB"
+    f_badge = gif_font(12, bold=True, mono=True)
 
-    f_kicker = gif_font(12, bold=True, mono=True)
-    f_title = gif_font(21, bold=True)
-    f_small = gif_font(12)
-    f_card = gif_font(13, bold=True)
-    f_score = gif_font(12, bold=True, mono=True)
-    f_label = gif_font(16, bold=True, mono=True)
-    f_ocr = gif_font(22, bold=True, mono=True)
-
-    def stim_tile(arr, size, fg=fg_ink, bg=bg_paper):
+    def stim_tile(arr, size):
         im = Image.fromarray((arr > 0.5).astype(np.uint8) * 255)
-        return ImageOps.colorize(im, black=bg, white=fg).resize(size, Image.Resampling.NEAREST)
+        return ImageOps.colorize(im, black=bg_paper, white=fg_ink).resize(size, Image.Resampling.NEAREST)
 
-    frames = []
-    # Phase 1: 60 continuous moving frames + Phase 2: 1 frozen frame
+    # 1. Pure Clip 48 standard stimulus GIF (60 moving frames + 1 frozen PAUSED frame, no outer text)
+    clip64, _, _ = sample(48, "test", seed, preroll=56)
+    motion_frames = []
     for idx in list(range(60)) + [59]:
-        paused = len(frames) == 60
-        page = Image.new("RGB", (720, 380), bg_paper)
-        draw = ImageDraw.Draw(page)
-        draw.text((40, 14), "MOTION-DEFINED TEXT · HELD-OUT CLIP 48", font=f_kicker, fill=fg_amber)
-        title = "Freeze one frame — the letters vanish." if paused else "Can you read the moving dots?"
-        draw.text((40, 34), title, font=f_title, fill=fg_ink)
+        paused = len(motion_frames) == 60
+        tile = stim_tile(clip64[idx], (640, 256)).copy()
+        draw = ImageDraw.Draw(tile)
+        draw.rectangle((0, 0, 639, 255), outline=border, width=1)
         if paused:
-            draw.text((680, 56), "PAUSED", font=f_kicker, fill=fg_amber, anchor="rb")
-        page.paste(stim_tile(clip64[idx], (640, 256)), (40, 72))
-        draw.rectangle((39, 71, 680, 328), outline=border, width=1)
-        foot = ("Single-frame dot density is identical inside & outside the letters" if paused
-                else "60 continuous frames · foreground & background drift ±1 px/frame")
-        draw.text((40, 344), foot, font=f_small, fill=fg_grey)
-        frames.append(page.quantize(colors=16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
+            draw.rectangle((566, 8, 632, 28), fill=bg_paper, outline=fg_amber, width=1)
+            draw.text((599, 18), "PAUSED", font=f_badge, fill=fg_amber, anchor="mm")
+        motion_frames.append(tile.quantize(colors=8, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
 
-    frames[0].save(
+    motion_frames[0].save(
         out / "motion.gif",
         save_all=True,
-        append_images=frames[1:],
+        append_images=motion_frames[1:],
         duration=[65] * 60 + [1600],
         loop=0,
         optimize=True,
     )
 
-    # Standalone results illustration for Clip 48: all 4 decoders + ground truth + OCR
-    rev = Image.new("RGB", (720, 380), bg_paper)
-    draw = ImageDraw.Draw(rev)
-    draw.text((40, 14), "HELD-OUT CLIP 48 · MODEL OUTPUTS & OCR", font=f_kicker, fill=fg_amber)
-    draw.text((40, 34), "Recovered from motion across 8 frames", font=f_title, fill=fg_ink)
+    # 2. Pure Clip 48 unseen speed (4 px/frame) GIF (48 continuous frames, zero text)
+    speed64, _, _ = sample(48, "test", seed, condition="speed4", preroll=56)
+    speed_frames = []
+    for idx in range(48):
+        tile = stim_tile(speed64[idx], (480, 192)).copy()
+        draw = ImageDraw.Draw(tile)
+        draw.rectangle((0, 0, 479, 191), outline=border, width=1)
+        speed_frames.append(tile.quantize(colors=8, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
 
-    order = [("static", "Static CNN"), ("convlstm", "ConvLSTM"), ("cnn3d", "3D CNN"), ("classical", "Classical")]
-    for i, (k, label) in enumerate(order):
-        px = 40 + i * 162
-        draw.text((px, 84), label, font=f_card, fill=fg_ink)
-        draw.text((px, 103), f"IoU {scores48[k]:.2f}", font=f_score, fill=fg_grey if k == "static" else fg_amber)
-        rev.paste(stim_tile(preds48[k], (152, 61)), (px, 126))
-        draw.rectangle((px - 1, 125, px + 152, 187), outline=border, width=1)
-
-    draw.line((40, 212, 680, 212), fill=border, width=1)
-    draw.text((40, 228), "Ground truth", font=f_card, fill=fg_ink)
-    draw.text((40, 250), meta48["label"], font=f_label, fill=fg_ink)
-    rev.paste(stim_tile(target48, (152, 61), fg=fg_grey), (168, 228))
-    draw.rectangle((167, 227, 320, 289), outline=border, width=1)
-
-    draw.text((370, 228), "OCR output (PARSeq NAR, context-free)", font=f_small, fill=fg_grey)
-    draw.text((370, 250), f"\"{ocr_pred}\"", font=f_ocr, fill=fg_amber)
-    draw.text((370, 282), f"Exact match · Classical mask {scores48['classical']:.2f} IoU",
-              font=f_small, fill=fg_grey)
-    draw.text((40, 344), "Template DP reaches 90.0% exact on fresh known-font clips · see WALKTHROUGH.md",
-              font=f_small, fill=fg_grey)
-    rev.save(out / "clip48-reveal.png")
+    speed_frames[0].save(
+        out / "speed4.gif",
+        save_all=True,
+        append_images=speed_frames[1:],
+        duration=65,
+        loop=0,
+        optimize=True,
+    )
 
 
 @torch.inference_mode()
@@ -212,7 +172,7 @@ def render(out):
         return page
 
     scene(2, 0).save(out/"demo-poster.png")
-    save_clip48_gif(out, config["seed"], loaded_models)
+    save_stimulus_gifs(out, config["seed"])
     curves(out)
 
 
